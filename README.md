@@ -50,3 +50,7 @@ npx wrangler d1 execute egytronic --file=schema.sql
 ## License
 
 Source is public for review. The brand, copy and client data are not licensed for reuse.
+
+---
+
+Built by [Egytronic](https://egytronic.pages.dev/) — Youssef Khamis Ibrahim
