@@ -19,3 +19,7 @@ studio/artifacts/frames/
 # astro build cache
 .astro/
 .vapid.env
+__pycache__/
+*.py[cod]
+.env
+*.log
