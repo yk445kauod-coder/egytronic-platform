@@ -24,6 +24,6 @@
   },
   "devDependencies": {
     "pdfjs-dist": "^4.7.76",
-    "playwright": "^1.49.0"
+    "playwright": "^1.55.1"
   }
 }
