@@ -5,6 +5,7 @@ import SoftwarePage from "./pages/Software";
 import ContactPage from "./pages/Contact";
 import AnswersPage from "./pages/Answers";
 import Work from "./pages/Work";
+import FollowPage from "./pages/Follow";
 import Legal from "./pages/Legal";
 import Blog from "./pages/Blog";
 import PostPage from "./pages/Post";
@@ -15,6 +16,7 @@ import SoftwareEn from "./en/pages/Software";
 import ContactEn from "./en/pages/Contact";
 import AnswersEn from "./en/pages/Answers";
 import WorkEn from "./en/pages/Work";
+import FollowEn from "./en/pages/Follow";
 import LegalEn from "./en/pages/Legal";
 
 const postRoutes = POSTS.flatMap((post) => [
@@ -29,6 +31,7 @@ export const routes: RouteRecord[] = [
   { path: "/contact/", element: <ContactPage locale="ar" /> },
   { path: "/answers/", element: <AnswersPage locale="ar" /> },
   { path: "/work/", element: <Work locale="ar" /> },
+  { path: "/follow/", element: <FollowPage locale="ar" /> },
   { path: "/privacy/", element: <Legal locale="ar" kind="privacy" /> },
   { path: "/terms/", element: <Legal locale="ar" kind="terms" /> },
   { path: "/blog/", element: <Blog locale="ar" /> },
@@ -38,6 +41,7 @@ export const routes: RouteRecord[] = [
   { path: "/en/contact/", element: <ContactEn locale="en" /> },
   { path: "/en/answers/", element: <AnswersEn /> },
   { path: "/en/work/", element: <WorkEn /> },
+  { path: "/en/follow/", element: <FollowEn /> },
   { path: "/en/privacy/", element: <LegalEn kind="privacy" /> },
   { path: "/en/terms/", element: <LegalEn kind="terms" /> },
   { path: "/en/blog/", element: <Blog locale="en" /> },

@@ -1,3 +1,7 @@
+// Our own products and open-source work, with the live URL and the repository.
+// Every url below returned 200 when this list was written; drop the entry
+// rather than shipping a dead link.
+
 export type Product = {
   slug: string;
   url: string;
@@ -6,8 +10,6 @@ export type Product = {
   en: { name: string; kind: string; what: string };
 };
 
-/* Our own products and open-source work, as opposed to client sites.
-   Every URL here answers 200; nothing is listed before it ships. */
 export const PRODUCTS: Product[] = [
   {
     slug: "cortex",
@@ -15,58 +17,134 @@ export const PRODUCTS: Product[] = [
     repo: "https://github.com/yk445kauod-coder/cortex",
     ar: {
       name: "Cortex",
-      kind: "لغة برمجة · مفتوحة المصدر",
-      what: "لغة برمجة كاملة مكتوبة بـ Rust: آلة بايت كود، جامع نفايات، مصحّح أخطاء بالعربية والإنجليزية، وخادم لغوي ومحرر سطح مكتب وملعب في المتصفح يعمل بلا تثبيت.",
+      kind: "لغة برمجة",
+      what: "لغة كاملة مكتوبة بـ Rust: مترجم وآلة افتراضية وجامع نفايات، أخطاء بالعربي، وملعب يشتغل في المتصفح.",
     },
     en: {
       name: "Cortex",
-      kind: "Programming language · open source",
-      what: "A full language written in Rust: bytecode VM, tracing GC, bilingual diagnostics, an LSP, a desktop IDE, and a browser playground that runs without installing anything.",
+      kind: "Programming language",
+      what: "A language written in Rust: compiler, VM, garbage collector, Arabic diagnostics and a browser playground.",
     },
   },
   {
     slug: "gasbase",
     url: "https://gasbase-edge.pages.dev",
     repo: "https://github.com/yk445kauod-coder/gasbase",
-    ar: {
-      name: "gasBase",
-      kind: "منتج · باك إند على Google Drive",
-      what: "باك إند كامل على Drive العميل نفسه: جداول، تسجيل دخول، صالحيات صفوف، ملفات، REST وMCP، مع لوحة تحكم على نمط Firebase.",
-    },
-    en: {
-      name: "gasBase",
-      kind: "Product · backend on Google Drive",
-      what: "A backend that lives in the client's own Drive: tables, auth, row-level rules, files, REST and MCP, with a Firebase-style console.",
-    },
+    ar: { name: "gasBase",
+      kind: "قاعدة بيانات",
+      what: "قاعدة بيانات على الحوسبة الطرفية: استعلامات سريعة بدون سيرفر تقليدي." },
+    en: { name: "gasBase",
+      kind: "Database",
+      what: "A database that runs at the edge, so queries stay close to the user instead of a single server." },
   },
   {
     slug: "webside",
     url: "https://web-side.pages.dev",
     repo: "https://github.com/yk445kauod-coder/webside",
-    ar: {
-      name: "WebSide",
-      kind: "منتج · باني مواقع",
-      what: "باني مواقع بمحرر بلوكات، إصدارات موقع غير قابلة للتغيير، ولوحة مراجعة للمالك قبل النشر.",
-    },
-    en: {
-      name: "WebSide",
-      kind: "Product · website builder",
-      what: "A website builder with a block editor, immutable site versions, and an owner review panel before anything goes live.",
-    },
+    ar: { name: "WebSide",
+      kind: "مولّد واجهات",
+      what: "أداة تبني واجهة موقع كاملة من وصف واحد، وتطلع HTML وCSS تشتغل مباشرة." },
+    en: { name: "WebSide",
+      kind: "UI builder",
+      what: "Turns one description into a working page: real HTML and CSS, no runtime dependency." },
   },
   {
     slug: "wowdgits",
     url: "https://wowdgits.pages.dev",
     repo: "https://github.com/yk445kauod-coder/wowdgits",
-    ar: {
-      name: "wowdgits",
-      kind: "مكتبة · ويدجت وأنظمة تصميم",
-      what: "ويدجت جاهزة وأنظمة تصميم وصفحات هبوط: تنسخ الكود أو تضمّنه، بلا خطوة بناء.",
-    },
-    en: {
-      name: "wowdgits",
-      kind: "Library · widgets and design systems",
-      what: "Ready-made widgets, design systems and landing pages: copy or embed the markup, no build step.",
-    },
+    ar: { name: "wowdgits",
+      kind: "مكتبة واجهات",
+      what: "مكتبة ودجات جاهزة بتصميمات متعددة، تتنسخ وتشتغل من غير بناء." },
+    en: { name: "wowdgits",
+      kind: "Widget library",
+      what: "Ready-made widgets across several design systems, copied straight into a page with no build step." },
+  },
+  {
+    slug: "smart-board",
+    url: "https://smartboard-eg.pages.dev",
+    repo: "https://github.com/yk445kauod-coder/smart-board.io",
+    ar: { name: "Smart Board",
+      kind: "سبورة تفاعلية",
+      what: "سبورة بيضاء تعاونية تشتغل في المتصفح، مع حفظ للجلسات." },
+    en: { name: "Smart Board",
+      kind: "Whiteboard",
+      what: "A collaborative whiteboard that runs in the browser and keeps your sessions." },
+  },
+  {
+    slug: "orbital",
+    url: "https://ignis-project.pages.dev",
+    repo: "https://github.com/yk445kauod-coder/orbital-space-lab",
+    ar: { name: "Orbital Space Lab",
+      kind: "محاكاة",
+      what: "محاكاة مدارات تفاعلية بالرسم على الـ canvas." },
+    en: { name: "Orbital Space Lab",
+      kind: "Simulation",
+      what: "An interactive orbital simulation drawn on canvas." },
+  },
+  {
+    slug: "pixellab",
+    url: "https://pixellab.pages.dev",
+    repo: "https://github.com/yk445kauod-coder/pixellab-web",
+    ar: { name: "Pixel Lab",
+      kind: "أداة تصميم",
+      what: "محرر بكسل صغير لصناعة أيقونات وأصول ألعاب." },
+    en: { name: "Pixel Lab",
+      kind: "Design tool",
+      what: "A small pixel editor for icons and game art." },
+  },
+  {
+    slug: "hakawy",
+    url: "https://hakawy.pages.dev",
+    repo: "https://github.com/yk445kauod-coder/hakawy",
+    ar: { name: "حكاوي",
+      kind: "دردشة عربية",
+      what: "واجهة دردشة عربية مجانية، بتصميم خفيف وبلا تسجيل." },
+    en: { name: "Hakawy",
+      kind: "Arabic chat",
+      what: "A free Arabic chat interface with no sign-up." },
+  },
+  {
+    slug: "open-design",
+    url: "https://open-design.pages.dev",
+    repo: "https://github.com/yk445kauod-coder/open-design",
+    ar: { name: "Open Design",
+      kind: "أدوات تصميم",
+      what: "مجموعة أدوات تصميم مفتوحة المصدر بواجهة عربية وإنجليزية." },
+    en: { name: "Open Design",
+      kind: "Design tools",
+      what: "An open-source design toolkit with Arabic and English interfaces." },
+  },
+  {
+    slug: "the-machine",
+    url: "https://the-machine.pages.dev",
+    repo: "https://github.com/yk445kauod-coder/the-machine-ai-agent",
+    ar: { name: "The Machine",
+      kind: "وكيل ذكاء اصطناعي",
+      what: "وكيل يشتغل على مهام متعددة الخطوات ويوري خطواته." },
+    en: { name: "The Machine",
+      kind: "AI agent",
+      what: "An agent that works through multi-step tasks and shows its steps." },
+  },
+  {
+    slug: "monarch",
+    url: "https://monarch-docs.pages.dev",
+    repo: "https://github.com/yk445kauod-coder/monarch-docs-engine",
+    ar: { name: "Monarch Docs",
+      kind: "محرك توثيق",
+      what: "محرك يبني موقع توثيق من ملفات Markdown، ببحث وتنقل." },
+    en: { name: "Monarch Docs",
+      kind: "Docs engine",
+      what: "Builds a documentation site from Markdown files, with search and navigation." },
+  },
+  {
+    slug: "enterprise-os",
+    url: "https://enterprise-os.pages.dev",
+    repo: "https://github.com/yk445kauod-coder/enterprise-os",
+    ar: { name: "Enterprise OS",
+      kind: "نظام إدارة",
+      what: "واجهة نظام إدارة داخلي: مهام، عملاء، وبيانات في مكان واحد." },
+    en: { name: "Enterprise OS",
+      kind: "Operations",
+      what: "An internal operations console: tasks, customers and data in one place." },
   },
 ];

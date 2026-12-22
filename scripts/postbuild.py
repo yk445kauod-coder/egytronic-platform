@@ -74,6 +74,7 @@ def sitemap() -> None:
         ("/contact/", "0.7", "src/pages/Contact.tsx", today),
         ("/answers/", "0.8", "src/pages/Answers.tsx", today),
         ("/work/", "0.9", "src/pages/Work.tsx", today),
+        ("/follow/", "0.7", "src/pages/Follow.tsx", today),
         ("/privacy/", "0.5", "src/pages/Legal.tsx", today),
         ("/terms/", "0.5", "src/pages/Legal.tsx", today),
     ]

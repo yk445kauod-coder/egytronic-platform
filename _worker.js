@@ -709,6 +709,48 @@ async function noteInbox(env, inquiry) {
 
 // ── public: contact portal ───────────────────────────────────────────
 
+const INTERESTS = new Set(["all", "articles", "systems", "offers"]);
+
+// "Keep in touch": a name, an interest, and an optional email. The table has
+// no IP column, so spam protection is the honeypot plus the length limits; a
+// repeat submit with the same email updates the row instead of duplicating it.
+async function subscribe(request, env) {
+  if (!env.DB) return json({ ok: false, code: "no-store" }, 503);
+  const payload = await body(request);
+
+  if (clean(payload.website, 40)) return json({ ok: true }); // honeypot
+
+  const name = clean(payload.name, 80);
+  const email = clean(payload.email, 120).toLowerCase();
+  const interest = clean(payload.interest, 16);
+
+  if (name.length < 2) return json({ ok: false, code: "name" }, 400);
+  if (email && !EMAIL.test(email)) return json({ ok: false, code: "email" }, 400);
+
+  const value = INTERESTS.has(interest) ? interest : "all";
+
+  if (email) {
+    const updated = await env.DB
+      .prepare("UPDATE subscribers SET name = ?, interest = ? WHERE email = ?")
+      .bind(name, value, email)
+      .run();
+    if (!(updated?.meta?.changes > 0)) {
+      await env.DB
+        .prepare("INSERT INTO subscribers (name, email, interest) VALUES (?, ?, ?)")
+        .bind(name, email, value)
+        .run();
+    }
+  } else {
+    await env.DB
+      .prepare("INSERT INTO subscribers (name, email, interest) VALUES (?, NULL, ?)")
+      .bind(name, value)
+      .run();
+  }
+
+  await emit(env, "subscriber.created", "subscriber", null, "follow", { name, interest: value, hasEmail: Boolean(email) });
+  return json({ ok: true });
+}
+
 async function contact(request, env) {
   if (!env.DB) return json({ ok: false, code: "no-store" }, 503);
   const payload = await body(request);
@@ -3687,6 +3729,7 @@ export default {
       return catalog(request, env, url);
     }
     if (url.pathname === "/api/contact" && request.method === "POST") return contact(request, env);
+    if (url.pathname === "/api/subscribe" && request.method === "POST") return subscribe(request, env);
     if (url.pathname === "/api/admin/token" && request.method === "POST") {
       return rotateToken(request, env, await identify(request, env, url));
     }
