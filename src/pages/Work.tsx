@@ -41,21 +41,21 @@ export default function Work({ locale }: { locale: Locale }) {
       <main id="main" className="work">
         <section className="section">
           <div className="wrap">
-            <div className="section-head">
+            <div className="section-head reveal">
               <h1>
                 {en ? "Work that is running right now" : "أعمال تعمل الآن"}
               </h1>
               <p>
                 {en
                   ? "Not mockups: three live sites. Open each one — the link is the proof."
-                  : "مش موك أبات: ثلاثة مواقع حية. افتح أي واحد — الرابط هو الإثبات."}
+                  : "ثلاثة مواقع تعمل فعليًا، لا نماذج تصميم. افتح أي رابط، فهو الدليل."}
               </p>
             </div>
             <ul className="work__list">
               {PROJECTS.map((project, index) => {
                 const item = en ? project.en : project.ar;
                 return (
-                  <li key={project.slug} className="work__item">
+                  <li key={project.slug} className="work__item reveal">
                     <span className="work__n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                     <p className="work__kind">{item.kind}</p>
                     <h2 className="work__name">{item.name}</h2>
@@ -70,19 +70,19 @@ export default function Work({ locale }: { locale: Locale }) {
                 );
               })}
             </ul>
-            <div className="section-head work__more">
+            <div className="section-head work__more reveal">
               <h2>{en ? "Products and open source" : "منتجات ومشاريع مفتوحة المصدر"}</h2>
               <p>
                 {en
                   ? "Our own work, shipped and public. Source is on GitHub; the links open live builds."
-                  : "شغلنا إحنا، منشور ومتاح. الكود على GitHub، والروابط بتفتح نسخ شغالة."}
+                  : "منتجاتنا ومشاريعنا المفتوحة المصدر: الكود على GitHub، والروابط تفتح نسخًا تعمل الآن."}
               </p>
             </div>
             <ul className="work__list">
               {PRODUCTS.map((product, index) => {
                 const item = en ? product.en : product.ar;
                 return (
-                  <li key={product.slug} className="work__item">
+                  <li key={product.slug} className="work__item reveal">
                     <span className="work__n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                     <p className="work__kind">{item.kind}</p>
                     <h3 className="work__name">{item.name}</h3>
@@ -93,7 +93,7 @@ export default function Work({ locale }: { locale: Locale }) {
                       </a>
                       {product.repo ? (
                         <a className="work__open" href={product.repo} target="_blank" rel="noopener noreferrer">
-                          {en ? "Source" : "الكود"} <span aria-hidden="true">↗</span>
+                          {en ? "Source" : "الكود المصدري"} <span aria-hidden="true">↗</span>
                         </a>
                       ) : null}
                       <bdi dir="ltr" className="work__url">{product.url.replace("https://", "")}</bdi>

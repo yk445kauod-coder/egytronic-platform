@@ -7,8 +7,8 @@ import type { Locale } from "../i18n/useLocale";
 type State = "idle" | "sending" | "done" | "error";
 
 const INTERESTS = [
-  { value: "all", ar: "كل حاجة", en: "Everything" },
-  { value: "articles", ar: "مقالات ونصايح", en: "Articles and tips" },
+  { value: "all", ar: "كل ما ننشره", en: "Everything" },
+  { value: "articles", ar: "مقالات ونصائح", en: "Articles and tips" },
   { value: "systems", ar: "أنظمة وأتمتة", en: "Systems and automation" },
   { value: "offers", ar: "عروض وباقات", en: "Offers and packages" },
 ];
@@ -36,7 +36,7 @@ export default function FollowPage({ locale }: { locale: Locale }) {
         setMessage(
           en
             ? "Saved. One message when something in your list ships, nothing else."
-            : "سجّلناك. رسالة واحدة لما ينزل حاجة من اللي اخترته، وبس.",
+            : "تم التسجيل. رسالة واحدة عند صدور ما اخترته، ولا شيء غيرها.",
         );
         form.reset();
         return;
@@ -46,14 +46,14 @@ export default function FollowPage({ locale }: { locale: Locale }) {
         body.code === "rate"
           ? en
             ? "Too many attempts from this device. Try again later."
-            : "محاولات كثيرة من الجهاز ده. جرّب بعد شوية."
+            : "محاولات كثيرة من هذا الجهاز. حاول بعد قليل."
           : en
             ? "Check the fields: a name, and a valid email if you add one."
-            : "راجع الحقول: اسم، وبريد صحيح لو كتبته.",
+            : "راجع الحقول: الاسم، وبريد إلكتروني صحيح إن أدخلته.",
       );
     } catch {
       setState("error");
-      setMessage(en ? "No connection. Try again in a moment." : "مفيش اتصال. جرّب تاني بعد لحظة.");
+      setMessage(en ? "No connection. Try again in a moment." : "لا يوجد اتصال. حاول بعد لحظة.");
     }
   }
 
@@ -62,24 +62,24 @@ export default function FollowPage({ locale }: { locale: Locale }) {
       <Seo
         locale={locale}
         path={path}
-        title={en ? "Keep in touch | Egytronic" : "خلّينا نعرفك | Egytronic"}
+        title={en ? "Keep in touch | Egytronic" : "أخبرنا بما يهمّك | Egytronic"}
         description={
           en
             ? "No account and no password. Your name, what interests you, and an email if you want one message when it ships."
-            : "مفيش حساب ومفيش كلمة مرور. اسمك، واللي يهمك، وبريدك لو حابب — وبنبعتلك رسالة واحدة لما ينزل حاجة من اللي اخترته."
+            : "لا حاجة إلى حساب أو كلمة مرور: اسمك، وما يهمّك، وبريدك إن رغبت — ورسالة واحدة عند صدور ما اخترته."
         }
-        jsonLd={pageNode(locale, path, en ? "Keep in touch" : "خلّينا نعرفك", "Subscribe to Egytronic updates")}
+        jsonLd={pageNode(locale, path, en ? "Keep in touch" : "أخبرنا بما يهمّك", "Subscribe to Egytronic updates")}
       />
       <main id="main">
         <section className="section page-top follow" aria-labelledby="follow-title">
           <div className="wrap follow__wrap">
             <div className="section-head reveal">
-              <span className="px-tag">{en ? "Keep in touch" : "خلّينا نعرفك"}</span>
-              <h1 id="follow-title">{en ? "Tell us what you care about" : "خلّينا نعرفك"}</h1>
+              <span className="px-tag">{en ? "Keep in touch" : "ابقَ على تواصل"}</span>
+              <h1 id="follow-title">{en ? "Tell us what you care about" : "أخبرنا بما يهمّك"}</h1>
               <p>
                 {en
                   ? "No account and no password. Your name, what interests you, and an email if you want a message when something you picked ships."
-                  : "مفيش حساب ومفيش كلمة مرور. اسمك، واللي يهمك، وبريدك لو حابب — وبنبعتلك رسالة واحدة لما ينزل حاجة من اللي اخترته."}
+                  : "لا حاجة إلى حساب أو كلمة مرور: اسمك، وما يهمّك، وبريدك إن رغبت — ورسالة واحدة عند صدور ما اخترته."}
               </p>
             </div>
 
@@ -114,7 +114,7 @@ export default function FollowPage({ locale }: { locale: Locale }) {
               </div>
 
               <div className="field">
-                <label htmlFor="fl-interest">{en ? "What interests you?" : "يهمك إيه؟"}</label>
+                <label htmlFor="fl-interest">{en ? "What interests you?" : "ما يهمّك؟"}</label>
                 <select id="fl-interest" name="interest" defaultValue="all">
                   {INTERESTS.map((item) => (
                     <option key={item.value} value={item.value}>
@@ -131,12 +131,12 @@ export default function FollowPage({ locale }: { locale: Locale }) {
 
               <div className="follow__actions">
                 <button className="px-btn" type="submit" disabled={state === "sending"}>
-                  {state === "sending" ? (en ? "Saving…" : "بنسجّل…") : en ? "Sign me up" : "سجّلني"}
+                  {state === "sending" ? (en ? "Saving…" : "جارٍ التسجيل…") : en ? "Sign me up" : "سجّلني"}
                 </button>
                 <p className="follow__note">
                   {en
                     ? "We use the name and interest to decide what to write next, and the email for that one message. No second list, no data selling."
-                    : "بنستخدم الاسم والاهتمام عشان نعرف إيه اللي نكتبه بعد كده، والبريد عشان الرسالة الواحدة دي. مفيش بريد تاني، ومفيش بيع بيانات."}
+                    : "نستخدم الاسم والاهتمام لتحديد ما نكتبه لاحقًا، والبريد للرسالة الواحدة. لا قائمة ثانية، ولا بيع بيانات."}
                 </p>
               </div>
 

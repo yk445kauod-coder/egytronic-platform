@@ -1,6 +1,9 @@
 import type { ReactElement } from "react";
 import Layout from "../layout/Layout";
 import Seo from "../layout/Seo";
+import FlowDiagram from "../motion/FlowDiagram";
+import ReadingProgress from "../motion/ReadingProgress";
+import Toc, { type TocItem } from "../motion/Toc";
 import { bySlug, formatDate, postPath, type Post } from "../data/posts";
 import type { Locale } from "../i18n/useLocale";
 
@@ -12,27 +15,29 @@ const ui = {
     minutes: "دقائق قراءة",
     ctaNote: "الأسعار معلنة بالجنيه المصري قبل البدء.",
     missing: "هذا المقال غير متوفر.",
+    toc: "في هذا المقال",
   },
   en: {
     back: "All posts",
     minutes: "min read",
     ctaNote: "Prices are published in Egyptian pounds before work starts.",
     missing: "This post is not available.",
+    toc: "In this article",
   },
 } as const;
 
 function renderBlocks(blocks: string[]) {
   const out: ReactElement[] = [];
+  const headings: TocItem[] = [];
   let list: string[] = [];
+  let headingIndex = 0;
 
   const flush = () => {
     if (!list.length) return;
     out.push(
-      <ul key={`ul-${out.length}`} className="my-4 grid gap-2 ps-6">
+      <ul key={`ul-${out.length}`} className="reveal">
         {list.map((item, i) => (
-          <li key={i} className="list-disc text-[16.5px] leading-8 text-muted">
-            {item}
-          </li>
+          <li key={i}>{item}</li>
         ))}
       </ul>
     );
@@ -46,26 +51,30 @@ function renderBlocks(blocks: string[]) {
     }
     flush();
     if (block.startsWith("## ")) {
+      const label = block.slice(3);
+      const id = `section-${headingIndex++}`;
+      headings.push({ id, label });
       out.push(
-        <h2 key={i} className="mt-10 mb-3 font-display text-3xl leading-snug text-text">
-          {block.slice(3)}
+        <h2 key={i} id={id} className="reveal">
+          {label}
         </h2>
       );
       return;
     }
     out.push(
-      <p key={i} className="my-4 text-[16.5px] leading-8 text-muted">
+      <p key={i} className="reveal">
         {block}
       </p>
     );
   });
   flush();
-  return out;
+  return { body: out, headings };
 }
 
 export default function PostPage({ locale, post }: { locale: Locale; post: Post }) {
   const path = postPath(locale, post.slug);
   const uiCopy = ui[locale];
+  const { body, headings } = renderBlocks(post.body[locale]);
 
   const branded = `${post.title[locale]} | Egytronic`;
   const seoTitle = branded.length <= 70 ? branded : post.title[locale];
@@ -97,26 +106,36 @@ export default function PostPage({ locale, post }: { locale: Locale; post: Post 
         description={post.excerpt[locale]}
         jsonLd={jsonLd}
       />
+      <ReadingProgress />
       <main id="main">
-        <article className="section">
-          <div className="wrap max-w-[74ch]">
-            <a href={locale === "en" ? "/en/blog/" : "/blog/"} className="font-mono text-[13px] uppercase tracking-[0.16em] text-gold">
-              ← {uiCopy.back}
-            </a>
-            <div className="mt-6 flex flex-wrap items-center gap-3 font-mono text-[13px] uppercase tracking-[0.18em] text-muted">
-              <span className="text-gold">{post.tag[locale]}</span>
-              <span aria-hidden="true">·</span>
-              <time dateTime={post.date}>{formatDate(post.date, locale)}</time>
-              <span aria-hidden="true">·</span>
-              <span>
-                {post.read} {uiCopy.minutes}
-              </span>
+        <article className="post">
+          <header className="post__head">
+            <div className="wrap post__head-inner">
+              <a className="post__back" href={locale === "en" ? "/en/blog/" : "/blog/"}>
+                ← {uiCopy.back}
+              </a>
+              <div className="post__meta">
+                <span className="post__tag">{post.tag[locale]}</span>
+                <span aria-hidden="true">·</span>
+                <time dateTime={post.date}>{formatDate(post.date, locale)}</time>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {post.read} {uiCopy.minutes}
+                </span>
+              </div>
+              <h1 className="post__title">{post.title[locale]}</h1>
+              <p className="post__lede">{post.excerpt[locale]}</p>
+              {post.slug === "cortex-language" ? <FlowDiagram locale={locale} /> : null}
             </div>
-            <h1 className="mt-4 font-display text-3xl leading-tight text-text md:text-4xl">{post.title[locale]}</h1>
-            <p className="mt-4 border-s-2 border-gold/70 ps-4 text-[17px] leading-8 text-surface/90">{post.excerpt[locale]}</p>
-            <div className="mt-8">{renderBlocks(post.body[locale])}</div>
+          </header>
 
-            <aside className="mt-12 border border-line/70 bg-panel/50 p-5">
+          <div className="wrap post__body">
+            <div className="post__grid">
+              <Toc items={headings} title={uiCopy.toc} />
+              <div className="post__prose">{body}</div>
+            </div>
+
+            <aside className="reveal mt-12 border border-line/70 bg-panel/50 p-5">
               <p className="text-[15px] leading-7 text-muted">{uiCopy.ctaNote}</p>
               <a
                 className="mt-4 inline-flex items-center gap-2 font-mono text-[13px] uppercase tracking-[0.14em] text-gold"

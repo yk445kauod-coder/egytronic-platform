@@ -1,0 +1,361 @@
+/* Article, work and follow pages — motion built from the same 16-bit vocabulary:
+   hard edges, 4px grid, stepped timing. Nothing blurs, nothing floats. */
+
+/* ---------------- reading progress ---------------- */
+
+.progress {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 60;
+  block-size: 4px;
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+  pointer-events: none;
+}
+
+.progress__bar {
+  block-size: 100%;
+  inline-size: 100%;
+  background: repeating-linear-gradient(90deg, var(--gold) 0 6px, var(--gold-deep) 6px 12px);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left center;
+  transition: transform 120ms linear;
+}
+
+[dir="rtl"] .progress__bar { transform-origin: right center; }
+
+/* ---------------- article head ---------------- */
+
+.post__head {
+  position: relative;
+  overflow: hidden;
+  border-block-end: var(--border) solid var(--line);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, rgb(255 255 255 / 0.02) 3px 4px),
+    var(--ink);
+}
+
+.post__head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 46px, rgb(255 106 0 / 0.06) 46px 50px),
+    repeating-linear-gradient(0deg, transparent 0 46px, rgb(255 106 0 / 0.06) 46px 50px);
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 78%);
+  animation: grid-drift 24s steps(24, end) infinite;
+  pointer-events: none;
+}
+
+@keyframes grid-drift {
+  to { background-position: 50px 50px, 50px 50px; }
+}
+
+.post__head-inner {
+  position: relative;
+  padding-block: clamp(40px, 7vw, 84px) clamp(28px, 5vw, 52px);
+  max-inline-size: 78ch;
+}
+
+.post__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.post__back:hover { color: var(--gold-hi); }
+
+.post__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-block-start: 20px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.post__meta > * { opacity: 0; animation: meta-in 480ms var(--ease-out) forwards; }
+.post__meta > :nth-child(1) { animation-delay: 120ms; }
+.post__meta > :nth-child(2) { animation-delay: 180ms; }
+.post__meta > :nth-child(3) { animation-delay: 220ms; }
+.post__meta > :nth-child(4) { animation-delay: 260ms; }
+.post__meta > :nth-child(5) { animation-delay: 300ms; }
+
+@keyframes meta-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+.post__tag { color: var(--gold); }
+
+.post__title {
+  margin-block: 18px 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  line-height: var(--lh-display);
+  color: var(--text);
+  text-wrap: balance;
+  position: relative;
+}
+
+/* pixel wipe under the title, stepped so it reads as a machine printing */
+.post__title::after {
+  content: "";
+  position: absolute;
+  inset-block-end: -14px;
+  inset-inline-start: 0;
+  block-size: 4px;
+  inline-size: min(180px, 42%);
+  background: repeating-linear-gradient(90deg, var(--gold) 0 8px, transparent 8px 12px);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: wipe 900ms steps(9, end) 260ms forwards;
+}
+
+@keyframes wipe { to { transform: scaleX(1); } }
+
+.post__lede {
+  margin-block-start: 34px;
+  padding-inline-start: 18px;
+  border-inline-start: 4px solid var(--gold);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  color: var(--text);
+  opacity: 0.92;
+}
+
+/* ---------------- pipeline diagram ---------------- */
+
+.flow {
+  margin-block-start: 40px;
+  border: var(--border) solid var(--line);
+  background: var(--ink-2);
+  padding: 18px;
+  overflow-x: auto;
+}
+
+.flow__caption {
+  margin-block-start: 12px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.flow svg { display: block; inline-size: 100%; block-size: auto; min-inline-size: 520px; }
+
+.flow__wire {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.flow__pulse {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 3;
+  stroke-dasharray: 10 26;
+  animation: wire-run 2.2s steps(9, end) infinite;
+}
+
+@keyframes wire-run { to { stroke-dashoffset: -108; } }
+
+.flow__node rect {
+  fill: var(--panel);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.flow__node text {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.flow__node .flow__idx {
+  fill: var(--gold);
+  font-size: 13px;
+}
+
+.flow__node.is-live rect { stroke: var(--gold); }
+.flow__node.is-live { animation: node-live 2.2s steps(2, end) infinite; }
+
+@keyframes node-live {
+  50% { opacity: 0.72; }
+}
+
+/* ---------------- article body ---------------- */
+
+.post__body { padding-block: clamp(36px, 6vw, 64px) 80px; }
+
+.post__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+
+@media (min-width: 1024px) {
+  .post__grid { grid-template-columns: 220px minmax(0, 74ch); gap: 48px; }
+}
+
+.post__prose h2 {
+  position: relative;
+  margin-block: 44px 14px;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  line-height: var(--lh-tight);
+  color: var(--text);
+}
+
+.post__prose h2::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -14px;
+  inset-block-start: 0.55em;
+  inline-size: 6px;
+  block-size: 6px;
+  background: var(--gold);
+}
+
+.post__prose p {
+  margin-block: 16px;
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  color: var(--muted);
+}
+
+.post__prose ul {
+  margin-block: 16px;
+  padding-inline-start: 22px;
+  display: grid;
+  gap: 10px;
+}
+
+.post__prose li {
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  color: var(--muted);
+  list-style: none;
+  position: relative;
+}
+
+.post__prose li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -20px;
+  inset-block-start: 0.85em;
+  inline-size: 6px;
+  block-size: 6px;
+  background: var(--gold-deep);
+}
+
+/* ---------------- table of contents ---------------- */
+
+.post__toc {
+  display: none;
+  align-self: start;
+  position: sticky;
+  inset-block-start: 96px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+@media (min-width: 1024px) {
+  .post__toc { display: block; }
+}
+
+.post__toc-title {
+  margin-block-end: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.post__toc ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+
+.post__toc a {
+  display: block;
+  padding: 6px 8px;
+  border-inline-start: 2px solid var(--line-soft);
+  color: var(--muted);
+  text-decoration: none;
+  line-height: 1.5;
+  transition: color var(--dur-1) linear, border-color var(--dur-1) linear, background-color var(--dur-1) linear;
+}
+
+.post__toc a:hover { color: var(--text); border-color: var(--line); }
+
+.post__toc a[aria-current="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
+
+/* ---------------- work cards ---------------- */
+
+.work__item {
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), border-color var(--dur-2) linear;
+}
+
+@media (hover: hover) {
+  .work__item:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: var(--shadow-hard);
+    border-color: var(--gold);
+  }
+}
+
+.work__n {
+  transition: color var(--dur-1) linear;
+}
+
+.work__item:hover .work__n { color: var(--gold); }
+
+/* ---------------- follow: success state ---------------- */
+
+.follow__status.is-ok {
+  color: var(--mint-hi);
+}
+
+.follow__status.is-ok::before {
+  content: "";
+  display: inline-block;
+  inline-size: 8px;
+  block-size: 8px;
+  margin-inline-end: 8px;
+  background: var(--gold);
+  animation: pop 360ms steps(4, end);
+}
+
+@keyframes pop {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+
+/* ---------------- reduced motion ---------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .post__head::before,
+  .post__title::after,
+  .post__meta > *,
+  .flow__pulse,
+  .flow__node.is-live,
+  .follow__status.is-ok::before {
+    animation: none !important;
+  }
+
+  .post__title::after { transform: scaleX(1); }
+  .post__meta > * { opacity: 1; }
+  .progress__bar { transition: none; }
+}
