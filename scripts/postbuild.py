@@ -69,6 +69,7 @@ def sitemap() -> None:
     pages = [
         ("/", "1.0", "src/pages/Home.tsx", today),
         ("/pricing/", "0.9", "src/pages/Pricing.tsx", today),
+        ("/services/", "0.9", "src/pages/Services.tsx", today),
         ("/software/", "0.7", "src/pages/Software.tsx", today),
         ("/blog/", "0.9", "src/data/posts.ts", today),
         ("/contact/", "0.7", "src/pages/Contact.tsx", today),

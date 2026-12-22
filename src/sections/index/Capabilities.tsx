@@ -6,7 +6,7 @@ export default function Capabilities() {
       <div className="section-head reveal">
         <span className="px-tag">الخدمات</span>
         <h2>ثلاث خدمات، مسار واحد للتوسّع</h2>
-        <p>كل خدمة بتبدأ من باقة محددة الحدود، وبتنزل تشتغل عندك من أول يوم.</p>
+        <p>كل خدمة تبدأ من باقة محددة الحدود، وتعمل عندك من أول يوم.</p>
       </div>
       <div className="ledger reveal">
         <article className="ledger__row">

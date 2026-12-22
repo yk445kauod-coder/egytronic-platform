@@ -17,7 +17,8 @@ export default function Footer() {
     {
       title: en ? "Services" : "الخدمات",
       links: [
-        { href: p("/#capabilities"), label: en ? "What we do" : "اللي بنعمله" },
+        { href: p("/#capabilities"), label: en ? "What we do" : "ما نبنيه" },
+        { href: p("/services/"), label: en ? "Services" : "الخدمات" },
         { href: p("/pricing/"), label: en ? "Packages and prices" : "الباقات والأسعار" },
         { href: p("/software/"), label: en ? "Software" : "البرمجيات" },
         { href: p("/#how"), label: en ? "How we work" : "المنهجية" },

@@ -1,6 +1,7 @@
 import type { RouteRecord } from "vite-react-ssg";
 import Home from "./pages/Home";
 import Pricing from "./pages/Pricing";
+import ServicesPage from "./pages/Services";
 import SoftwarePage from "./pages/Software";
 import ContactPage from "./pages/Contact";
 import AnswersPage from "./pages/Answers";
@@ -27,6 +28,7 @@ const postRoutes = POSTS.flatMap((post) => [
 export const routes: RouteRecord[] = [
   { path: "/", element: <Home locale="ar" /> },
   { path: "/pricing/", element: <Pricing locale="ar" /> },
+  { path: "/services/", element: <ServicesPage locale="ar" /> },
   { path: "/software/", element: <SoftwarePage locale="ar" /> },
   { path: "/contact/", element: <ContactPage locale="ar" /> },
   { path: "/answers/", element: <AnswersPage locale="ar" /> },
@@ -37,6 +39,7 @@ export const routes: RouteRecord[] = [
   { path: "/blog/", element: <Blog locale="ar" /> },
   { path: "/en/", element: <HomeEn locale="en" /> },
   { path: "/en/pricing/", element: <PricingEn locale="en" /> },
+  { path: "/en/services/", element: <ServicesPage locale="en" /> },
   { path: "/en/software/", element: <SoftwareEn locale="en" /> },
   { path: "/en/contact/", element: <ContactEn locale="en" /> },
   { path: "/en/answers/", element: <AnswersEn /> },

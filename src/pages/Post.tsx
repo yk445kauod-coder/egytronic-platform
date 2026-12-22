@@ -77,7 +77,7 @@ export default function PostPage({ locale, post }: { locale: Locale; post: Post 
   const { body, headings } = renderBlocks(post.body[locale]);
 
   const branded = `${post.title[locale]} | Egytronic`;
-  const seoTitle = branded.length <= 70 ? branded : post.title[locale];
+  const seoTitle = branded.length <= 62 ? branded : post.title[locale];
 
   const jsonLd = {
     "@context": "https://schema.org",

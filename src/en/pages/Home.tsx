@@ -30,8 +30,8 @@ export default function Home({ locale }: { locale: Locale }) {
       <Seo
         locale={locale}
         path={path}
-        title="Egytronic | Digital transformation for your business"
-        description="A digital transformation for your business: websites, identity, business systems and AI, built in clear stages. Hosting free in year one."
+        title="Egytronic | Web development and software in Egypt"
+        description="Web development in Egypt: corporate sites, landing pages, business systems and web apps. Clear stages, published prices, code handed over."
         jsonLd={[faqNode(locale), offerCatalogNode(locale)]}
       />
       <main id="main">

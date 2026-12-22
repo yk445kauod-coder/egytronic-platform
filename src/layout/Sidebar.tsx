@@ -32,15 +32,15 @@ export default function Sidebar({ path }: { path: string }) {
       title: en ? "Start here" : "ابدأ من هنا",
       items: [
         { href: p("/pricing/"), label: en ? "Packages and prices" : "الباقات والأسعار" },
-        { href: p("/#capabilities"), label: en ? "What we do" : "اللي بنعمله" },
+        { href: p("/#capabilities"), label: en ? "What we do" : "ما نبنيه" },
         { href: p("/#how"), label: en ? "How we work" : "المنهجية" },
         { href: p("/#faq"), label: en ? "Questions" : "الأسئلة الشائعة" },
       ],
     },
     {
-      title: en ? "See the work" : "شوف الشغل",
+      title: en ? "See the work" : "تصفّح الأعمال",
       items: [
-        { href: p("/work/"), label: en ? "Live sites" : "مواقع شغّالة" },
+        { href: p("/work/"), label: en ? "Live sites" : "مواقع تعمل الآن" },
         { href: p("/software/"), label: en ? "Software and tools" : "البرمجيات والأدوات" },
         { href: p("/blog/"), label: en ? "Journal" : "المدونة" },
         { href: p("/#about"), label: en ? "About Egytronic" : "عن Egytronic" },

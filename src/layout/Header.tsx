@@ -12,7 +12,7 @@ export default function Header({ path }: { path: string }) {
 
   const items = [
     { href: "/", label: t("الرئيسية"), active: home },
-    { href: "/#capabilities", label: t("الخدمات"), active: false },
+    { href: "/services/", label: t("الخدمات"), active: path.includes("/services/") },
     { href: "/work/", label: t("أعمالنا"), active: path.includes("/work/") },
     { href: "/software/", label: t("البرمجيات"), active: path.includes("/software/") },
     { href: "/pricing/", label: t("الأسعار"), active: path.includes("/pricing/") },

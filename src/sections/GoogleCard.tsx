@@ -20,7 +20,7 @@ export default function GoogleCard() {
           <p className="gcard__note">
             {en
               ? "No reviews are published yet — the first one will appear here and on Google."
-              : "لسه مفيش تقييمات منشورة — أول تقييم هيظهر هنا وعلى جوجل."}
+              : "لا توجد تقييمات منشورة بعد — أول تقييم سيظهر هنا وعلى جوجل."}
           </p>
         </div>
         <div className="gcard__actions">
@@ -28,7 +28,7 @@ export default function GoogleCard() {
             {en ? "Write a review ↗" : "اكتب تقييم ↗"}
           </a>
           <a className="px-btn px-btn--ghost" href={PROFILE} target="_blank" rel="noopener noreferrer">
-            {en ? "Open the profile ↗" : "شوف البروفايل ↗"}
+            {en ? "Open the profile ↗" : "افتح البروفايل ↗"}
           </a>
         </div>
       </div>

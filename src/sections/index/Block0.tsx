@@ -10,26 +10,26 @@ export default function Block0() {
 
     <div className="wrap hero__inner">
       <div className="hero__copy">
-        <span className="px-tag">استوديو رقمي مصري · تحوّل وتوسّع</span>
+        <span className="px-tag">استوديو برمجة وتطوير مواقع في مصر</span>
         <h1>
-          <span className="line">تحوّل رقمي لنشاطك</span>
-          <span className="line"><em>وتوسّع خطوة بخطوة</em></span>
+          <span className="line">برمجة وتطوير مواقع</span>
+          <span className="line"><em>لنشاطك في مصر</em></span>
         </h1>
         <p className="hero__sub">
-          موقع، هوية، نظام إداري، وذكاء اصطناعي — بنبنيها على مراحل واضحة وتنزل تشتغل عندك. الاستضافة والباكند مجانًا في السنة الأولى.
+          موقع، هوية، نظام إداري، وذكاء اصطناعي — نبنيها على مراحل واضحة وتعمل عندك من أول يوم. الاستضافة والباكند مجانًا في السنة الأولى.
         </p>
         <div className="hero__actions">
           <a className="px-btn" href="/pricing/">احجز باقتك</a>
           <a className="px-btn px-btn--ghost" href="#contact">أرسل تفاصيل مشروعك</a>
         </div>
         <p className="hero__proof">
-          <span>مواقع شغّالة الآن:</span>
+          <span>مواقع تعمل الآن:</span>
           {PROJECTS.map((project) => (
             <a key={project.slug} href={project.url} target="_blank" rel="noopener noreferrer">
               {project.ar.name}
             </a>
           ))}
-          <a className="hero__proof-more" href="/work/">شوف الأعمال ↗</a>
+          <a className="hero__proof-more" href="/work/">كل الأعمال ↗</a>
         </p>
         <div className="hero__stats">
           <div className="stat"><span className="stat__n">5,000</span><span className="stat__l">أقل باقة · جنيه</span></div>

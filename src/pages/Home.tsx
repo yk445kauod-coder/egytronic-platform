@@ -30,8 +30,8 @@ export default function Home({ locale }: { locale: Locale }) {
       <Seo
         locale={locale}
         path={path}
-        title="Egytronic | تحوّل رقمي لنشاطك"
-        description="تحوّل رقمي لنشاطك: موقع، هوية، نظام إداري، وذكاء اصطناعي — بنبنيها على مراحل واضحة وتنزل تشتغل عندك. الاستضافة والباكند مجانًا في السنة الأولى."
+        title="Egytronic | برمجة وتطوير مواقع في مصر — يوسف خميس"
+        description="برمجة وتطوير مواقع وأنظمة في مصر: موقع تعريفي، متجر، نظام إداري، أو تطبيق ويب. مراحل واضحة وأسعار معلنة، والكود ملكك. يشرف عليه يوسف خميس وفريق Egytronic."
         jsonLd={[faqNode(locale), offerCatalogNode(locale)]}
       />
       <main id="main">

@@ -9,7 +9,11 @@ export function organizationNode() {
   return {
     "@type": "Organization",
     "@id": `${BASE}/#organization`,
+    // ProfessionalService is the closest schema.org type for a studio that sells work to
+    // clients without a shopfront; additionalType keeps the address-free Organization valid.
+    additionalType: "https://schema.org/ProfessionalService",
     name: catalog.brand,
+    slogan: "برمجة وتطوير مواقع وأنظمة في مصر",
     alternateName: ["Egytronic Software", "إيجي ترونيك"],
     // The name is shared with several electronics companies; say plainly who we are not.
     disambiguatingDescription:
@@ -35,7 +39,16 @@ export function organizationNode() {
       "https://www.google.com/maps?cid=14570951396964456860",
     ],
     knowsLanguage: ["ar", "en"],
-    knowsAbout: ["Web development", "Brand identity", "Business management systems", "AI systems"],
+    knowsAbout: [
+      "Web development",
+      "Website development in Egypt",
+      "Mobile-first web applications",
+      "Brand identity",
+      "Business management systems",
+      "AI systems",
+      "برمجة وتطوير مواقع",
+    ],
+    hasOfferCatalog: { "@id": `${BASE}/#packages` },
     areaServed: { "@type": "Country", name: "Egypt" },
     currenciesAccepted: catalog.currency,
     paymentAccepted: "Bank transfer, cash",

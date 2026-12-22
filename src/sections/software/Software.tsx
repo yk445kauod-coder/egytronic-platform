@@ -6,7 +6,7 @@ export default function Software() {
       <div className="section-head reveal">
         <span className="px-tag">البرمجيات</span>
         <h1 id="software-title">ما نبنيه من برمجيات</h1>
-        <p>مواقع وأنظمة وأدوات بنبنيها على مراحل وبتنزل تشتغل عند العميل، وننشر بعضها للجميع.</p>
+        <p>مواقع وأنظمة وأدوات نبنيها على مراحل وتعمل عند العميل، وننشر بعضها للجميع.</p>
       </div>
 
       <ol className="pricelist reveal">
