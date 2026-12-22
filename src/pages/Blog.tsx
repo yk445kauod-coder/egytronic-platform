@@ -61,7 +61,7 @@ export default function Blog({ locale }: { locale: Locale }) {
       <main id="main">
         <section className="section">
           <div className="wrap">
-            <div className="section-head">
+            <div className="section-head reveal">
               <span className="px-tag">{c.tag}</span>
               <h1 className="font-display text-4xl leading-tight text-text md:text-5xl">{c.h1}</h1>
               <p>{c.lede}</p>
@@ -72,7 +72,7 @@ export default function Blog({ locale }: { locale: Locale }) {
                 <li key={post.slug}>
                   <a
                     href={postPath(locale, post.slug)}
-                    className="group flex h-full flex-col gap-3 border border-line/70 bg-panel/50 p-5 transition-colors duration-150 hover:border-gold/60 hover:bg-panel"
+                    className="reveal group flex h-full flex-col gap-3 border border-line/70 bg-panel/50 p-5 transition-colors duration-150 hover:border-gold/60 hover:bg-panel"
                   >
                     <span className="flex items-center gap-3 font-mono text-[13px] uppercase tracking-[0.18em] text-gold">
                       <span>{post.tag[locale]}</span>
