@@ -2,6 +2,7 @@ import Layout from "../layout/Layout";
 import Seo from "../layout/Seo";
 import type { Locale } from "../i18n/useLocale";
 import { PROJECTS } from "../data/projects";
+import { PRODUCTS } from "../data/products";
 
 export default function Work({ locale }: { locale: Locale }) {
   const en = locale === "en";
@@ -23,13 +24,13 @@ export default function Work({ locale }: { locale: Locale }) {
         }
         description={
           en
-            ? "Three live sites built by Egytronic: Panda Wok restaurant ordering, Azura Cafe, and a chef's personal site. Every link opens the real thing."
-            : "ثلاثة مواقع حية من بناء Egytronic: Panda Wok للمطاعم، Azura Cafe، وموقع شيف شخصي. كل رابط يفتح الموقع الحقيقي."
+            ? "Live client sites built by Egytronic, plus our own products: the Cortex language, gasBase, WebSide and wowdgits. Every link opens the real thing."
+            : "مواقع عملاء حية من بناء Egytronic (Panda Wok، Azura Cafe، وموقع شيف)، ومنتجاتنا: لغة Cortex وgasBase وWebSide وwowdgits. كل رابط يفتح الشيء الحقيقي."
         }
         jsonLd={{
           "@context": "https://schema.org",
           "@type": "ItemList",
-          itemListElement: PROJECTS.map((project, index) => ({
+          itemListElement: [...PROJECTS, ...PRODUCTS].map((project, index) => ({
             "@type": "ListItem",
             position: index + 1,
             url: project.url,
@@ -64,6 +65,38 @@ export default function Work({ locale }: { locale: Locale }) {
                         {en ? "Open the site" : "افتح الموقع"} <span aria-hidden="true">↗</span>
                       </a>
                       <bdi dir="ltr" className="work__url">{project.url.replace("https://", "")}</bdi>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="section-head work__more">
+              <h2>{en ? "Products and open source" : "منتجات ومشاريع مفتوحة المصدر"}</h2>
+              <p>
+                {en
+                  ? "Our own work, shipped and public. Source is on GitHub; the links open live builds."
+                  : "شغلنا إحنا، منشور ومتاح. الكود على GitHub، والروابط بتفتح نسخ شغالة."}
+              </p>
+            </div>
+            <ul className="work__list">
+              {PRODUCTS.map((product, index) => {
+                const item = en ? product.en : product.ar;
+                return (
+                  <li key={product.slug} className="work__item">
+                    <span className="work__n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                    <p className="work__kind">{item.kind}</p>
+                    <h3 className="work__name">{item.name}</h3>
+                    <p className="work__what">{item.what}</p>
+                    <div className="work__meta">
+                      <a className="work__open" href={product.url} target="_blank" rel="noopener noreferrer">
+                        {en ? "Open it" : "افتحه"} <span aria-hidden="true">↗</span>
+                      </a>
+                      {product.repo ? (
+                        <a className="work__open" href={product.repo} target="_blank" rel="noopener noreferrer">
+                          {en ? "Source" : "الكود"} <span aria-hidden="true">↗</span>
+                        </a>
+                      ) : null}
+                      <bdi dir="ltr" className="work__url">{product.url.replace("https://", "")}</bdi>
                     </div>
                   </li>
                 );
