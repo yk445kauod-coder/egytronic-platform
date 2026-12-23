@@ -1,6 +1,6 @@
 import { localePath, useLocale } from "../i18n/useLocale";
 
-const GITHUB = "https://github.com/yk445kauod-coder/Egytronic";
+const GITHUB = "https://github.com/yk445kauod-coder/egytronic-platform";
 const PROFILE = "https://g.page/r/CZxZjGcYazbKEBM";
 const REVIEW = `${PROFILE}/review`;
 const PHONE = "+201277593815";
