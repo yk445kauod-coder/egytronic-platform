@@ -1,9 +1,14 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* Unlayered rules outrank every Tailwind layer, so this reset used to wipe out
+   p-*, m-* and px-* on any element it touched. Keeping it inside @layer base
+   lets utilities win where a component asks for them. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 html {

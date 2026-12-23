@@ -13,7 +13,7 @@ export default function Prices() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">01</span>
           <div className="pricerow__top">
-            <h3>لوجو</h3>
+            <h2>لوجو</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__amount">5,000</span><span className="pricerow__cur">جنيه</span></p>
           </div>
@@ -22,7 +22,7 @@ export default function Prices() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">02</span>
           <div className="pricerow__top">
-            <h3>لاندنج بيدج</h3>
+            <h2>لاندنج بيدج</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__amount">6,000</span><span className="pricerow__cur">جنيه</span></p>
           </div>
@@ -31,7 +31,7 @@ export default function Prices() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">03</span>
           <div className="pricerow__top">
-            <h3>موقع ستاتيك</h3>
+            <h2>موقع ستاتيك</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__amount">8,000</span><span className="pricerow__cur">جنيه</span></p>
           </div>
@@ -40,7 +40,7 @@ export default function Prices() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">04</span>
           <div className="pricerow__top">
-            <h3>هوية كاملة</h3>
+            <h2>هوية كاملة</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__amount">10,000</span><span className="pricerow__cur">جنيه</span></p>
           </div>
@@ -49,7 +49,7 @@ export default function Prices() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">05</span>
           <div className="pricerow__top">
-            <h3>موقع ديناميك</h3>
+            <h2>موقع ديناميك</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__from">ابتداءً من</span><span className="pricerow__amount">18,000</span><span className="pricerow__cur">جنيه</span></p>
           </div>

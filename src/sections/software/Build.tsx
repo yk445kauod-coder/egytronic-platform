@@ -4,7 +4,7 @@ export default function Build() {
       <section className="section" id="build">
     <div className="wrap">
       <div className="terms reveal">
-        <h3 id="terms-title">السعر معلن قبل أن تبدأ</h3>
+        <h2 id="terms-title">السعر معلن قبل أن تبدأ</h2>
         <ul>
           <li>خمس باقات بالجنيه المصري</li>
           <li>50% مقدمًا و50% بعد التسليم</li>

@@ -13,7 +13,7 @@ export default function Prices() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">01</span>
           <div className="pricerow__top">
-            <h3>Logo</h3>
+            <h2>Logo</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__amount">5,000</span><span className="pricerow__cur">EGP</span></p>
           </div>
@@ -22,7 +22,7 @@ export default function Prices() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">02</span>
           <div className="pricerow__top">
-            <h3>Landing page</h3>
+            <h2>Landing page</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__amount">6,000</span><span className="pricerow__cur">EGP</span></p>
           </div>
@@ -31,7 +31,7 @@ export default function Prices() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">03</span>
           <div className="pricerow__top">
-            <h3>Static site</h3>
+            <h2>Static site</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__amount">8,000</span><span className="pricerow__cur">EGP</span></p>
           </div>
@@ -40,7 +40,7 @@ export default function Prices() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">04</span>
           <div className="pricerow__top">
-            <h3>Full brand identity</h3>
+            <h2>Full brand identity</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__amount">10,000</span><span className="pricerow__cur">EGP</span></p>
           </div>
@@ -49,7 +49,7 @@ export default function Prices() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">05</span>
           <div className="pricerow__top">
-            <h3>Dynamic site</h3>
+            <h2>Dynamic site</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__from">Starting at</span><span className="pricerow__amount">18,000</span><span className="pricerow__cur">EGP</span></p>
           </div>

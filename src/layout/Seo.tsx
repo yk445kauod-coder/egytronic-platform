@@ -59,6 +59,22 @@ export default function Seo({
       <meta name="twitter:title" content={ogTitle ?? title} />
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={OG_IMAGE} />
+      {/* Body text is Cairo: 600 in Arabic (html[lang=ar] sets it), 400 in English,
+          so these two files decide the first paint of the largest text block. */}
+      <link
+        rel="preload"
+        as="font"
+        type="font/woff2"
+        crossOrigin="anonymous"
+        href={locale === "en" ? "/assets/fonts/cairo-latin-400.woff2" : "/assets/fonts/cairo-arabic-600.woff2"}
+      />
+      <link
+        rel="preload"
+        as="font"
+        type="font/woff2"
+        crossOrigin="anonymous"
+        href="/assets/fonts/cairo-latin-600.woff2"
+      />
       <link rel="canonical" href={canonical} />
       <link rel="alternate" hrefLang="ar" href={BASE + (locale === "en" ? counterpart : path)} />
       <link rel="alternate" hrefLang="en" href={BASE + (locale === "en" ? path : counterpart)} />

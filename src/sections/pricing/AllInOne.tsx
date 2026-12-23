@@ -6,7 +6,7 @@ export default function AllInOne() {
       <div className="bundle reveal">
         <div className="bundle__head">
           <span className="bundle__badge">ALL-IN-ONE</span>
-          <h3 id="bundle-title">التحول الرقمي الكامل</h3>
+          <h2 id="bundle-title">التحول الرقمي الكامل</h2>
         </div>
         <p className="bundle__lead">سعره يتحدد بعد الاتفاق على التفاصيل: بنحدد حدود العمل معك الأول، وبعدها بنكتب السعر في العرض قبل بدء أي شغل.</p>
 

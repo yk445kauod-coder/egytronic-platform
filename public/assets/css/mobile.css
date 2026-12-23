@@ -32,7 +32,7 @@ body {
   .prod {
     padding: 20px 18px 18px;
   }
-  .prod h3 {
+  .prod :is(h2, h3) {
     font-size: 19px;
   }
   .prod__price {

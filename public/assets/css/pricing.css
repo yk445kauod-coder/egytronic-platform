@@ -37,7 +37,7 @@
   gap: clamp(10px, 2vw, 18px);
 }
 
-.pricerow__top h3 {
+.pricerow__top :is(h2, h3) {
   font-size: var(--fs-2xl);
   white-space: nowrap;
 }
@@ -114,7 +114,7 @@
   border: 2px solid var(--gold-hi);
 }
 
-.bundle__head h3 {
+.bundle__head :is(h2, h3) {
   font-size: var(--fs-3xl);
 }
 
@@ -197,7 +197,7 @@
   border: 2px solid var(--line);
 }
 
-.terms h3 {
+.terms :is(h2, h3) {
   font-size: var(--fs-xl);
 }
 
@@ -248,7 +248,7 @@
   .pricerow__top {
     gap: 8px;
   }
-  .pricerow__top h3 {
+  .pricerow__top :is(h2, h3) {
     font-size: var(--fs-xl);
   }
   .pricerow__dots {
@@ -279,7 +279,7 @@
   text-shadow: 0 0 26px rgba(255, 106, 0, 0.32);
 }
 
-.pricerow h3 {
+.pricerow :is(h2, h3) {
   font-size: 22px;
 }
 

@@ -73,7 +73,7 @@ export default function Portal() {
 
         <aside className="portal__side reveal">
           <div className="portal__card">
-            <h3>ماذا يحدث بعد الإرسال</h3>
+            <h2>ماذا يحدث بعد الإرسال</h2>
             <ol className="portal__steps">
               <li><span>01</span> نقرأ الطلب والباقة المختارة.</li>
               <li><span>02</span> نرد على البريد الإلكتروني أو رقم واتساب الذي أدخلته.</li>
@@ -82,7 +82,7 @@ export default function Portal() {
           </div>
 
           <div className="portal__card portal__card--quiet">
-            <h3>السعر معلن مقدمًا</h3>
+            <h2>السعر معلن مقدمًا</h2>
             <p>كل باقة بسعرها المعلن، والدفع 50% عند البدء و50% بعد التسليم.</p>
             <a className="px-btn px-btn--ghost px-btn--sm" href="/pricing/">اطّلع على الأسعار</a>
           </div>

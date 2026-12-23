@@ -267,7 +267,7 @@ export default function ServicesPage({ locale }: { locale: Locale }) {
               })}
             </ul>
             <p className="mt-6">
-              <a className="font-mono text-[13px] uppercase tracking-[0.14em] text-gold" href={work}>
+              <a className="inline-flex py-2 font-mono text-[13px] uppercase tracking-[0.14em] text-gold" href={work}>
                 {c.workMore} <span aria-hidden="true">↗</span>
               </a>
             </p>
@@ -304,7 +304,7 @@ export default function ServicesPage({ locale }: { locale: Locale }) {
               })}
             </ul>
             <p className="mt-6">
-              <a className="font-mono text-[13px] uppercase tracking-[0.14em] text-gold" href={pricing}>
+              <a className="inline-flex py-2 font-mono text-[13px] uppercase tracking-[0.14em] text-gold" href={pricing}>
                 {c.priceMore} <span aria-hidden="true">↗</span>
               </a>
             </p>

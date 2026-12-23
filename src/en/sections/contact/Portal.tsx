@@ -66,7 +66,7 @@ export default function Portal() {
 
         <aside className="portal__side reveal">
           <div className="portal__card">
-            <h3>What happens after you send</h3>
+            <h2>What happens after you send</h2>
             <ol className="portal__steps">
               <li><span>01</span> We read the request and the package you picked.</li>
               <li><span>02</span> We reply on the email or WhatsApp you left.</li>
@@ -75,7 +75,7 @@ export default function Portal() {
           </div>
 
           <div className="portal__card portal__card--quiet">
-            <h3>The price is public up front</h3>
+            <h2>The price is public up front</h2>
             <p>Every package has its printed price: 50% to start and 50% after delivery.</p>
             <a className="px-btn px-btn--ghost px-btn--sm" href="/en/pricing/">See prices</a>
           </div>

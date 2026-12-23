@@ -6,7 +6,7 @@ export default function AllInOne() {
       <div className="bundle reveal">
         <div className="bundle__head">
           <span className="bundle__badge">ALL-IN-ONE</span>
-          <h3 id="bundle-title">End-to-end digital transformation</h3>
+          <h2 id="bundle-title">End-to-end digital transformation</h2>
         </div>
         <p className="bundle__lead">Its price is set after the scope is agreed: we settle the scope with you first, then write the price into the offer before any work starts.</p>
 

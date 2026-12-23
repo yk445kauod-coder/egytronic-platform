@@ -4,7 +4,7 @@ export default function Build() {
       <section className="section" id="build">
     <div className="wrap">
       <div className="terms reveal">
-        <h3 id="terms-title">The price is public before you start</h3>
+        <h2 id="terms-title">The price is public before you start</h2>
         <ul>
           <li>Five packages in Egyptian pounds</li>
           <li>50% upfront, 50% after delivery</li>

@@ -13,7 +13,7 @@ export default function Software() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">01</span>
           <div className="pricerow__top">
-            <h3>Websites</h3>
+            <h2>Websites</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__cur">WEB</span></p>
           </div>
@@ -22,7 +22,7 @@ export default function Software() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">02</span>
           <div className="pricerow__top">
-            <h3>Smart systems</h3>
+            <h2>Smart systems</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__cur">SYSTEMS</span></p>
           </div>
@@ -31,7 +31,7 @@ export default function Software() {
         <li className="pricerow">
           <span className="pricerow__n" aria-hidden="true">03</span>
           <div className="pricerow__top">
-            <h3>Open tools</h3>
+            <h2>Open tools</h2>
             <span className="pricerow__dots" aria-hidden="true"></span>
             <p className="pricerow__price"><span className="pricerow__cur">OPEN</span></p>
           </div>

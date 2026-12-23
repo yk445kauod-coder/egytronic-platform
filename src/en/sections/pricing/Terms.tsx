@@ -4,7 +4,7 @@ export default function Terms() {
       <section className="section" id="terms" aria-labelledby="terms-title">
     <div className="wrap">
       <div className="terms reveal">
-        <h3 id="terms-title">In every package</h3>
+        <h2 id="terms-title">In every package</h2>
         <ul>
           <li>Hosting and backend free in the first year</li>
           <li>Domain separate or by invoice</li>
