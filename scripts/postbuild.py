@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 
-EXTRAS = ["_worker.js", "_headers", "robots.txt", "admin"]
+EXTRAS = ["_headers", "robots.txt", "admin"]  # _worker.js comes from scripts/build-worker.mjs
 
 
 def localise() -> None:

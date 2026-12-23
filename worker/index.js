@@ -7,6 +7,10 @@
 
 // Every deploy also answers on its own <hash>.egytronic.pages.dev alias, which serves the
 // whole site. Those aliases must never compete with production in search results.
+import { mdText, htmlToMarkdown, clean, text, int, EMAIL, escapeHtml } from "./lib/text.js";
+import { sha256, hashIp, hashPassword, checkPassword, b64url, randomToken, s256 } from "./lib/crypto.js";
+import { json, body, bearer } from "./lib/http.js";
+
 const PROD_HOST = "egytronic.pages.dev";
 
 // Discovery documents that must not be served as text/plain: Pages derives the type from the
@@ -23,48 +27,7 @@ const AGENT_DOCS = {
 // Markdown for agents: an HTML page answered as markdown when the client asks for it.
 // Deliberately crude — headings, lists, links, emphasis, paragraphs — because the alternative is
 // shipping a full HTML parser into every request.
-const mdText = (html) =>
-  html
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
 
-const htmlToMarkdown = (html) => {
-  const start = html.indexOf("<body");
-  let out = start === -1 ? html : html.slice(start);
-  out = out
-    .replace(/<(script|style|svg|noscript)[\s\S]*?<\/\1>/gi, "")
-    .replace(/<(nav|footer)[\s\S]*?<\/\1>/gi, "");
-  out = out.replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_, n, t) => `\n${"#".repeat(+n)} ${mdText(t)}\n`);
-  out = out.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_, t) => `- ${mdText(t)}\n`);
-  out = out.replace(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, t) => {
-    const label = mdText(t) || href;
-    return href.startsWith("http") ? `[${label}](${href})` : `[${label}](${href})`;
-  });
-  out = out.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, t) => `**${mdText(t)}**`);
-  out = out.replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, t) => `*${mdText(t)}*`);
-  out = out.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, (_, t) => `\n${t}\n`);
-  out = out.replace(/<br\s*\/?>/gi, "\n");
-  out = out.replace(/<[^>]+>/g, " ");
-  return out
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .replace(/[ \t]{2,}/g, " ")
-    .trim()
-    .concat("\n");
-};
 
 // Search for agents: grep the public pages, answer as markdown so a model can read it directly.
 const SEARCH_INDEX = [
@@ -102,55 +65,14 @@ const TASK_STATUS = new Set(["todo", "doing", "done"]);
 const CLIENT_STATUS = new Set(["lead", "active", "paused", "done"]);
 const PROJECT_STATUS = new Set(["planned", "building", "review", "shipped"]);
 
-const json = (body, status = 200, extra = {}) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      "access-control-allow-origin": "*",
-      "access-control-allow-headers": "content-type, authorization, x-admin-token",
-      "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
-      ...extra,
-    },
-  });
 
-const clean = (value, max) =>
-  typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
 
-const text = (value, max) => (typeof value === "string" ? value.slice(0, max) : "");
 
-const int = (value, fallback = null) => {
-  const n = Number.parseInt(value, 10);
-  return Number.isFinite(n) ? n : fallback;
-};
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
-
-const sha256 = async (value) => {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-};
-
-const hashIp = async (ip, salt) => (await sha256(`${salt}:${ip}`)).slice(0, 24);
-
-async function body(request) {
-  try {
-    return await request.json();
-  } catch {
-    return {};
-  }
-}
 
 // ── auth ─────────────────────────────────────────────────────────────
 // "Authorization: Bearer <token>", "x-admin-token", or ?token= — the query form
 // exists because some MCP clients can only be given a URL.
 
-function bearer(request, url) {
-  const header = request.headers.get("authorization") || "";
-  const match = header.match(/^Bearer\s+(.+)$/i);
-  return (match?.[1] || request.headers.get("x-admin-token") || url.searchParams.get("token") || "").trim();
-}
 
 async function identify(request, env, url) {
   if (!env.DB) return null;
@@ -207,7 +129,6 @@ const SESSION_COOKIE = "egx_session";
 const SESSION_DAYS = 14;
 // Workers' WebCrypto throws NotSupportedError above 100k PBKDF2 iterations, so
 // this is both the hash cost and the ceiling checkPassword will accept.
-const PBKDF2_ROUNDS = 100000;
 
 const PERMISSIONS = [
   "tasks.all",
@@ -296,45 +217,6 @@ async function sessionWho(request, env) {
   return memberWho(row);
 }
 
-const toB64 = (bytes) => btoa(String.fromCharCode(...bytes));
-const fromB64 = (value) => Uint8Array.from(atob(value), (ch) => ch.charCodeAt(0));
-
-async function hashPassword(password) {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", salt, iterations: PBKDF2_ROUNDS, hash: "SHA-256" },
-    key,
-    256
-  );
-  return `pbkdf2$${PBKDF2_ROUNDS}$${toB64(salt)}$${toB64(new Uint8Array(bits))}`;
-}
-
-async function checkPassword(password, stored) {
-  const [scheme, rounds, salt, expected] = String(stored || "").split("$");
-  if (scheme !== "pbkdf2" || !salt || !expected) return false;
-  const cost = Number(rounds) || PBKDF2_ROUNDS;
-  if (cost > PBKDF2_ROUNDS) return false;
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = new Uint8Array(
-    await crypto.subtle.deriveBits(
-      { name: "PBKDF2", salt: fromB64(salt), iterations: cost, hash: "SHA-256" },
-      key,
-      256
-    )
-  );
-  const want = fromB64(expected);
-  if (bits.length !== want.length) return false;
-  let diff = 0;
-  for (let i = 0; i < bits.length; i += 1) diff |= bits[i] ^ want[i];
-  return diff === 0;
-}
-
-const tempPassword = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
-
-const sessionCookie = (id, maxAge) =>
-  `${SESSION_COOKIE}=${id}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 
 /* Members see the channels they were added to; owners and managers see everything. */
 async function joinTeamChannels(env, memberId) {
@@ -359,13 +241,6 @@ const CODE_TTL = 300;
 // a per-isolate speed bump on credential guessing; D1 would be stronger but slower
 const authFails = new Map();
 
-const b64url = (bytes) =>
-  btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
-const randomToken = (prefix) => prefix + b64url(crypto.getRandomValues(new Uint8Array(32)));
-
-const s256 = async (verifier) =>
-  b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
 
 const normalizeScopes = (raw) => {
   const asked = String(raw || "").split(/[\s,]+/).filter(Boolean);
@@ -454,8 +329,6 @@ async function registerClient(request, env) {
   );
 }
 
-const escapeHtml = (value) =>
-  String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
 function authorizePage(params, client, error) {
   const host = (() => {
