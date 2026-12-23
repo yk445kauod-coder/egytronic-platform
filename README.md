@@ -3,7 +3,7 @@
 The public site and the operations backend of Egytronic, a software studio in Egypt.
 Arabic first (RTL), English mirror under `/en/`, prices published instead of quoted.
 
-Live: **https://egytronic.pages.dev** · Owner: [Yousef Khamis](https://github.com/yk445kauod-coder)
+Live: [egytronic.pages.dev](https://egytronic.pages.dev/) · Owner: [Yousef Khamis](https://github.com/yk445kauod-coder)
 
 ## What runs here
 
