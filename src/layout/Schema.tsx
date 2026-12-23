@@ -35,9 +35,11 @@ export function organizationNode() {
     // linked so search engines tie the listing and the site to one entity.
     sameAs: [
       catalog.founder.github,
+      catalog.founder.huggingface,
       "https://g.page/r/CZxZjGcYazbKEBM",
       "https://www.google.com/maps?cid=14570951396964456860",
     ],
+    hasMap: "https://www.google.com/maps?cid=14570951396964456860",
     knowsLanguage: ["ar", "en"],
     knowsAbout: [
       "Web development",

@@ -3,10 +3,13 @@ import { localePath, useLocale } from "../i18n/useLocale";
 const GITHUB = "https://github.com/yk445kauod-coder/egytronic-platform";
 const PROFILE = "https://g.page/r/CZxZjGcYazbKEBM";
 const REVIEW = `${PROFILE}/review`;
+const HUGGINGFACE = "https://huggingface.co/YousefKhamis";
 const PHONE = "+201277593815";
 const MAIL = "egytronic.official@googlemail.com";
 
-type Link = { href: string; label: string; external?: boolean };
+// `me` marks a profile that belongs to the studio: rel="me" is how identity
+// consolidation across GitHub, Hugging Face and the Google listing is expressed.
+type Link = { href: string; label: string; external?: boolean; me?: boolean };
 
 export default function Footer() {
   const locale = useLocale();
@@ -38,8 +41,9 @@ export default function Footer() {
       links: [
         { href: `tel:${PHONE}`, label: en ? "WhatsApp" : "واتساب" },
         { href: `mailto:${MAIL}`, label: en ? "Email" : "البريد" },
-        { href: PROFILE, label: en ? "Google profile" : "بروفايل جوجل", external: true },
+        { href: PROFILE, label: en ? "Google profile" : "بروفايل جوجل", external: true, me: true },
         { href: REVIEW, label: en ? "Rate us" : "قيّمنا على جوجل", external: true },
+        { href: HUGGINGFACE, label: "Hugging Face", external: true, me: true },
       ],
     },
     {
@@ -47,7 +51,7 @@ export default function Footer() {
       links: [
         { href: p("/privacy/"), label: en ? "Privacy" : "الخصوصية" },
         { href: p("/terms/"), label: en ? "Terms" : "الشروط" },
-        { href: GITHUB, label: "GitHub", external: true },
+        { href: GITHUB, label: "GitHub", external: true, me: true },
       ],
     },
   ];
@@ -64,7 +68,7 @@ export default function Footer() {
           <p className="footer__blurb">
             {en
               ? "An Egyptian digital studio: websites, brand identity, business systems and AI — built in clear stages and handed over running."
-              : "استوديو رقمي مصري: مواقع، هوية بصرية، أنظمة إدارية، وذكاء اصطناعي — بتُنفَّذ على مراحل وتنزل تشتغل."}
+              : "استوديو رقمي مصري: مواقع، هوية بصرية، أنظمة إدارية، وذكاء اصطناعي — تُنفَّذ على مراحل وتعمل عندك من أول يوم."}
           </p>
         </div>
 
@@ -77,7 +81,7 @@ export default function Footer() {
                   <li key={link.href + link.label}>
                     <a
                       href={link.href}
-                      {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                      {...(link.external ? { target: "_blank", rel: link.me ? "me noopener noreferrer" : "noopener noreferrer" } : {})}
                     >
                       {link.label}
                       {link.external ? <span aria-hidden="true"> ↗</span> : null}
