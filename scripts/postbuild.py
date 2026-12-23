@@ -32,11 +32,26 @@ def fingerprint_assets() -> None:
     each build a new URL, which lets _headers serve them as immutable.
     """
     digests = {}
-    for asset in (*DIST.glob("assets/css/*.css"), *DIST.glob("assets/js/*.js")):
+    scripts = [*DIST.glob("assets/js/**/*.js")]
+    for asset in (*DIST.glob("assets/css/*.css"), *scripts):
         url = "/" + asset.relative_to(DIST).as_posix()
         digests[url] = hashlib.sha256(asset.read_bytes()).hexdigest()[:8]
     if not digests:
         return
+    # A module imported by another module is fetched from the specifier, not from
+    # an html tag, so it needs the same stamp or a deploy can hide behind a cached copy.
+    for script in scripts:
+        source = script.read_text(encoding="utf-8")
+        patched = source
+        for url, digest in digests.items():
+            target = DIST / url.lstrip("/")
+            if target == script or not url.startswith("/assets/js/"):
+                continue
+            rel = "/".join([".."] * len(script.relative_to(DIST / "assets/js").parts[:-1]) + [target.relative_to(DIST / "assets/js").as_posix()])
+            rel = rel if rel.startswith("..") else "./" + rel
+            patched = patched.replace(f'"{rel}"', f'"{rel}?v={digest}"').replace(f"'{rel}'", f"'{rel}?v={digest}'")
+        if patched != source:
+            script.write_text(patched, encoding="utf-8")
     pattern = "|".join(re.escape(url) for url in sorted(digests, key=len, reverse=True))
     stamp = re.compile(rf"({pattern})(\?v=[0-9a-zA-Z]+)?")
     for page in DIST.rglob("*.html"):

@@ -9,6 +9,7 @@
   --panel-2: #282828;
   --line: #3d3d3d;
   --line-soft: #262626;
+  --line-loud: #6b6b6b; /* outlined display numerals: 3.1:1 on --ink-2 */
 
   --gold: #ff6a00;
   --gold-hi: #ffa45c;

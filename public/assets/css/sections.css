@@ -602,7 +602,7 @@
   font-size: clamp(58px, 6.5vw, 104px);
   line-height: 0.78;
   color: transparent;
-  -webkit-text-stroke: 2px var(--line);
+  -webkit-text-stroke: 2px var(--line-loud);
   transition: -webkit-text-stroke-color var(--dur-1) var(--ease-out);
 }
 .ledger__row:hover .ledger__n {

@@ -1,6 +1,17 @@
 /* egytronic operations console.
-   Plain JS, one delegated click handler, no build step. Every string that comes
-   from the database is escaped before it reaches innerHTML. */
+   One delegated click handler, no build step. Every string that comes from the
+   database is escaped before it reaches innerHTML. Formatting and the status
+   vocabulary live in ./lib so they can be tested without a browser. */
+
+import {
+  esc, num, egp, asDate, dateLabel, ago, daysBetween, todayKey, isLate, isToday, initials,
+} from "./lib/format.js";
+import {
+  STAGES, STAGE_LABEL, OPEN_STAGES, CLIENT_STATUS, ROLES, TASK_LABEL, PRIORITY_LABEL,
+  SOURCE_LABEL, INVOICE_STATUS_LABEL, INVOICE_TONE, PAYMENT_METHOD_LABEL,
+  PERMISSION_LABELS, ROLE_DEFAULTS,
+} from "./lib/labels.js";
+
 (() => {
   "use strict";
 
@@ -12,52 +23,7 @@
 
   const can = (permission) => Boolean(state.me?.permissions?.includes(permission));
 
-  const esc = (value) =>
-    String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
-  const STAGES = [
-    ["new", "جديد"],
-    ["contacted", "تم التواصل"],
-    ["qualified", "مؤهّل"],
-    ["proposal", "عرض سعر"],
-    ["won", "تم التعاقد"],
-    ["lost", "مفقود"],
-  ];
-  const STAGE_LABEL = Object.fromEntries(STAGES);
-  const OPEN_STAGES = ["new", "contacted", "qualified", "proposal"];
-  const CLIENT_STATUS = { lead: "محتمل", active: "نشط", paused: "متوقف", done: "منتهٍ" };
-  const ROLES = { owner: "مالك", manager: "مدير", member: "عضو", contractor: "متعاقد" };
-  const TASK_LABEL = { todo: "قيد الانتظار", doing: "قيد التنفيذ", done: "مكتملة" };
-  const PRIORITY_LABEL = { 1: "عالية", 2: "متوسطة", 3: "منخفضة" };
-  const SOURCE_LABEL = { manual: "إدخال يدوي", console: "لوحة التحكم", website: "الموقع", contact: "نموذج التواصل", agent: "وكيل" };
-  const INVOICE_STATUS_LABEL = { draft: "مسودة", sent: "مُرسلة", partial: "مدفوعة جزئيًا", paid: "مدفوعة", void: "ملغاة" };
-  const INVOICE_TONE = { draft: "", sent: "ops-chip--gold", partial: "ops-chip--gold", paid: "ops-chip--mint", void: "ops-chip--danger" };
-  const PAYMENT_METHOD_LABEL = { cash: "كاش", bank: "تحويل بنكي", wallet: "محفظة", instapay: "إنستا باي", other: "أخرى" };
-
-  const PERMISSION_LABELS = {
-    "tasks.all": "كل المهام (عرض وتعديل مهام الجميع)",
-    "tasks.manage": "إدارة مهامه هو",
-    "inquiries.view": "عرض الطلبات",
-    "inquiries.manage": "إدارة الطلبات والمراحل",
-    "clients.view": "عرض العملاء",
-    "clients.manage": "إدارة العملاء",
-    "projects.view": "عرض المشاريع",
-    "projects.manage": "إدارة المشاريع",
-    "finance.view": "رؤية الأرقام المالية",
-    "team.manage": "إدارة الفريق والصلاحيات وكلمات المرور",
-    "channels.manage": "قنواته ومحادثاته",
-    "channels.post": "الكتابة في كل القنوات",
-    "code.view": "عرض المستودعات والملفات من GitHub",
-    "code.manage": "تعديل الملفات وعمل كوميتات",
-    "agents.manage": "إدارة مفاتيح الوكلاء",
-    "settings.manage": "إعدادات الحساب",
-  };
-  const ROLE_DEFAULTS = {
-    owner: Object.keys(PERMISSION_LABELS),
-    manager: Object.keys(PERMISSION_LABELS).filter((p) => !["settings.manage", "agents.manage"].includes(p)),
-    member: ["tasks.manage", "inquiries.view", "clients.view", "projects.view", "channels.manage", "code.view"],
-    contractor: ["tasks.manage", "projects.view", "channels.manage", "code.view"],
-  };
 
   const state = {
     token: sessionStorage.getItem(KEY) || "",
@@ -110,45 +76,6 @@
 
   // ── format ─────────────────────────────────────────────────────────
 
-  const num = (n) => Number(n || 0).toLocaleString("en-US");
-  const egp = (n) => `${num(n)} <small>ج.م</small>`;
-
-  const asDate = (value) => {
-    if (!value) return null;
-    const iso = String(value).includes("T") ? value : String(value).replace(" ", "T") + "Z";
-    const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? null : d;
-  };
-
-  const dateLabel = (value) => {
-    const d = asDate(value);
-    if (!d) return "";
-    return d.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short" });
-  };
-
-  const ago = (value) => {
-    const d = asDate(value);
-    if (!d) return "";
-    const mins = Math.round((Date.now() - d.getTime()) / 60000);
-    if (mins < 1) return "الآن";
-    if (mins < 60) return `قبل ${mins} دقيقة`;
-    const hours = Math.round(mins / 60);
-    if (hours < 24) return `قبل ${hours} ساعة`;
-    const days = Math.round(hours / 24);
-    if (days < 30) return `قبل ${days} يوم`;
-    return dateLabel(value);
-  };
-
-  const daysBetween = (value) => {
-    const d = asDate(value);
-    return d ? Math.floor((Date.now() - d.getTime()) / 86400000) : 0;
-  };
-
-  const todayKey = () => new Date().toISOString().slice(0, 10);
-  const isLate = (task) => Boolean(task.due_at) && String(task.due_at).slice(0, 10) < todayKey() && task.status !== "done";
-  const isToday = (task) => Boolean(task.due_at) && String(task.due_at).slice(0, 10) === todayKey() && task.status !== "done";
-
-  const initials = (name) => String(name || "?").trim().charAt(0).toUpperCase();
   const memberNames = () => state.data.members.filter((m) => m.active).map((m) => m.name);
   const memberOptionsById = (selected) =>
     ['<option value="">غير مُسنَد</option>']

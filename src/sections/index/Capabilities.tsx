@@ -10,7 +10,7 @@ export default function Capabilities() {
       </div>
       <div className="ledger reveal">
         <article className="ledger__row">
-          <span className="ledger__n">01</span>
+          <span className="ledger__n" aria-hidden="true">01</span>
           <div className="ledger__body">
             <span className="ledger__k">WEB</span>
             <h3>مواقع</h3>
@@ -18,7 +18,7 @@ export default function Capabilities() {
           <p>لاندنج بيدج، أو موقع ستاتيك حتى 5 صفحات، أو موقع ديناميك بباكند.</p>
         </article>
         <article className="ledger__row">
-          <span className="ledger__n">02</span>
+          <span className="ledger__n" aria-hidden="true">02</span>
           <div className="ledger__body">
             <span className="ledger__k">BRAND</span>
             <h3>هوية</h3>
@@ -26,7 +26,7 @@ export default function Capabilities() {
           <p>لوجو وحده، أو هوية كاملة تجمع عناصر مشروعك البصرية.</p>
         </article>
         <article className="ledger__row">
-          <span className="ledger__n">03</span>
+          <span className="ledger__n" aria-hidden="true">03</span>
           <div className="ledger__body">
             <span className="ledger__k">SYSTEMS</span>
             <h3>أنظمة ذكية</h3>
