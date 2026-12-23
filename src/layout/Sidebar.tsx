@@ -6,7 +6,7 @@ const PROFILE = "https://g.page/r/CZxZjGcYazbKEBM";
 const REVIEW = `${PROFILE}/review`;
 const PHONE = "+201277593815";
 const MAIL = "egytronic.official@googlemail.com";
-const GITHUB = "https://github.com/yk445kauod-coder/Egytronic";
+const GITHUB = "https://github.com/yk445kauod-coder/egytronic-platform";
 
 type Item = { href: string; label: string; external?: boolean };
 

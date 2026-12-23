@@ -28,7 +28,7 @@ export default function OpenTools() {
             Model card
             <svg className="icon" aria-hidden="true"><use href="#i-external-link"></use></svg>
           </a>
-          <a className="px-btn px-btn--ghost" href="https://github.com/yk445kauod-coder/Egytronic" target="_blank" rel="noopener">
+          <a className="px-btn px-btn--ghost" href="https://github.com/yk445kauod-coder/egytronic-platform" target="_blank" rel="noopener">
             GitHub
             <svg className="icon" aria-hidden="true"><use href="#i-github"></use></svg>
           </a>

@@ -14,7 +14,7 @@ const og = {
   description:
     "تحوّل رقمي لنشاطك: مواقع وهويات وأنظمة إدارية وذكاء اصطناعي، تُبنى على مراحل واضحة وتنزل تشتغل عندك.",
   founder: { "@type": "Person", name: "Yousef Khamis" },
-  sameAs: ["https://github.com/yk445kauod-coder/Egytronic"],
+  sameAs: ["https://github.com/yk445kauod-coder/egytronic-platform"],
 };
 
 export default function Home({ locale }: { locale: Locale }) {

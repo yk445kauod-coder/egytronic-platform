@@ -14,7 +14,7 @@ const og = {
   description:
     "A digital transformation for your business: websites, brand identities, business systems and AI, built in clear stages.",
   founder: { "@type": "Person", name: "Yousef Khamis" },
-  sameAs: ["https://github.com/yk445kauod-coder/Egytronic"],
+  sameAs: ["https://github.com/yk445kauod-coder/egytronic-platform"],
 };
 
 export default function Home({ locale }: { locale: Locale }) {
