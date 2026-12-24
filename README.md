@@ -1,5 +1,7 @@
 # Egytronic
 
+<p align="center"><img src="brand/banner.svg" alt="egytronic platform - studio site and operations backend" width="100%"></p>
+
 The public site and the operations backend of Egytronic, a software studio in Egypt.
 Arabic first (RTL), English mirror under `/en/`, prices published instead of quoted.
 
