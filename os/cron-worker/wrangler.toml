@@ -1,0 +1,13 @@
+name = "egytronic-os-cron"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+# NOTE: this account is already at the Workers Free cap of 5 cron triggers, so
+# the schedule is driven by .github/workflows/os-tick.yml (every 15 minutes)
+# calling POST /api/cron/tick. If a cron slot frees up, uncomment the block
+# below and redeploy this worker to run the same tick from Cloudflare.
+# [triggers]
+# crons = ["*/15 * * * *"]
+
+[vars]
+OS_URL = "https://egytronic-os.pages.dev"

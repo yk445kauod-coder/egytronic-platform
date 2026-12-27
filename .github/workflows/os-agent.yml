@@ -1,0 +1,59 @@
+name: os-agent
+
+# One job = one agent session. Triggered by the OS (repository_dispatch) or by
+# hand (workflow_dispatch). No Docker: Python on the GitHub-hosted runner.
+
+on:
+  repository_dispatch:
+    types: [agent-task]
+  workflow_dispatch:
+    inputs:
+      session_id:
+        description: OS session id
+        required: true
+      task_id:
+        description: OS task id
+        required: false
+      agent_slug:
+        description: Agent slug
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: os-agent-${{ github.event.client_payload.session_id || github.event.inputs.session_id || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run agent
+        # No repository secrets: the dispatch payload carries a per-session run
+        # token, and the OS performs the model call server-side.
+        env:
+          OS_URL: https://egytronic-os.pages.dev
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          SESSION_ID: ${{ github.event.inputs.session_id }}
+          TASK_ID: ${{ github.event.inputs.task_id }}
+          AGENT_SLUG: ${{ github.event.inputs.agent_slug }}
+        run: python3 os/agents/runner.py
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Egytronic OS agent"
+            echo ""
+            echo "- session: \`${{ github.event.client_payload.session_id || github.event.inputs.session_id }}\`"
+            echo "- agent: \`${{ github.event.client_payload.agent_slug || github.event.inputs.agent_slug }}\`"
+            echo "- task: \`${{ github.event.client_payload.task_id || github.event.inputs.task_id }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

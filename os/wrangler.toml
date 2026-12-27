@@ -1,0 +1,29 @@
+# Egytronic OS — Cloudflare Pages project
+# Deploy: npx wrangler pages deploy dist --project-name egytronic-os
+name = "egytronic-os"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "dist"
+
+# The account is at the D1 database cap (10). The OS shares the Egytronic
+# production database, namespaced with os_ tables (see schema.sql).
+[[d1_databases]]
+binding = "DB"
+database_name = "egytronic-contact"
+database_id = "46e72c41-a131-4b28-89ec-a2a583a54f2c"
+
+# Workers AI is the last link of the free model fallback chain.
+[ai]
+binding = "AI"
+
+[vars]
+GITHUB_REPO = "yk445kauod-coder/egytronic-platform"
+# Intended chain: gemini,openrouter,pollinations,workers-ai.
+# Runtime order puts the providers that answer from this network first; all four
+# are still wired with fallback. Restore the theoretical order by setting
+# MODEL_CHAIN="gemini,openrouter,pollinations,workers-ai".
+MODEL_CHAIN = "workers-ai,openrouter,gemini,pollinations"
+BRAND = "egytronic"
+
+# R2 is intentionally not bound: the free R2 tier still requires a payment
+# method on the account. Memory is persisted in D1 and exported to git/Drive
+# via GET /api/memory?export=1, which needs no card.

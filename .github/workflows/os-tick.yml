@@ -1,0 +1,27 @@
+name: os-tick
+
+# The account is at the Workers Free cap of 5 cron triggers, so the OS tick is
+# driven from here every 15 minutes. It calls the same endpoint the Cloudflare
+# cron worker exposes, which fires due triggers and drains the task queue into
+# agent sessions.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: os-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      # The cron worker holds CRON_SECRET and forwards the tick, so this
+      # workflow needs no repository secrets either.
+      - name: Tick
+        run: curl -fsS -X POST https://egytronic-os-cron.yk445kauod.workers.dev/tick | tee tick.json

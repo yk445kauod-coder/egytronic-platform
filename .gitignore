@@ -23,3 +23,10 @@ __pycache__/
 *.py[cod]
 .env
 *.log
+
+# egytronic os build output
+os/dist/
+os/web/node_modules/
+os/cron-worker/.wrangler/
+os/web/.wrangler/
+os/web/package-lock.json.bak
