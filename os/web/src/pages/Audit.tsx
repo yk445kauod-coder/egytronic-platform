@@ -3,7 +3,7 @@ import { api } from "../api";
 import { useI18n } from "../i18n";
 import { Empty, Loading, useToast } from "../components/ui";
 
-export default function Audit() {
+export default function Audit(_props: { ctx?: any }) {
   const { t, locale } = useI18n();
   const { push } = useToast();
   const [events, setEvents] = useState<any[] | null>(null);

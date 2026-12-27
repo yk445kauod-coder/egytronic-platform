@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useI18n } from "../i18n";
-import { Badge, Empty, Icon, Loading, Panel, Stat, StatusBadge, timeAgo } from "../components/ui";
+import { Badge, Empty, Icon, Loading, PageHead, Panel, Stat, StatusBadge, timeAgo } from "../components/ui";
 
 const AR = {
   kicker: "الموقع والتحليلات",
@@ -89,16 +89,18 @@ export default function Site() {
 
   return (
     <>
-      <div className="hero" style={{ paddingTop: 0 }}>
-        <div className="kicker">{s.kicker}</div>
-        <h1>{s.title} <span className="orange">{s.accent}</span></h1>
-        <p>{s.lead}</p>
-        <div className="flex gap-s wrap" style={{ marginTop: 14 }}>
-          <Badge tone={data.site?.ok ? "ok" : "err"}>{data.site?.ok ? s.up : s.down}</Badge>
-          <a className="btn ghost sm" href={data.site?.url} target="_blank" rel="noreferrer"><Icon name="external" /> {s.openSite}</a>
-          <a className="btn ghost sm" href={data.site?.admin_url} target="_blank" rel="noreferrer"><Icon name="key" /> {s.openAdmin}</a>
-        </div>
-      </div>
+      <PageHead
+        kicker={s.kicker}
+        title={<>{s.title} <span className="orange">{s.accent}</span></>}
+        lead={s.lead}
+        actions={
+          <>
+            <Badge tone={data.site?.ok ? "ok" : "err"}>{data.site?.ok ? s.up : s.down}</Badge>
+            <a className="btn" href={data.site?.url} target="_blank" rel="noreferrer"><Icon name="external" size={13} /> {s.openSite}</a>
+            <a className="btn primary" href={data.site?.admin_url} target="_blank" rel="noreferrer"><Icon name="key" size={13} /> {s.openAdmin}</a>
+          </>
+        }
+      />
 
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <Stat label={s.visits7} value={k.visits7} note={`${s.visits30} · ${k.visits30}`} />
@@ -118,7 +120,7 @@ export default function Site() {
           <div className="bars" style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 150 }}>
             {(data.series || []).map((d: any) => (
               <div key={d.day} title={`${d.day} · ${d.hits}`} style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "flex-end", height: "100%" }}>
-                <div style={{ height: `${Math.max(2, (d.hits / max) * 100)}%`, background: d.hits ? "var(--orange)" : "#1c1c20", borderRadius: 1 }} />
+                <div style={{ height: `${Math.max(2, (d.hits / max) * 100)}%`, background: d.hits ? "var(--accent)" : "var(--surface-2)", borderRadius: 1 }} />
               </div>
             ))}
           </div>

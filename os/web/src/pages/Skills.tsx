@@ -3,7 +3,7 @@ import { api } from "../api";
 import { useI18n } from "../i18n";
 import { Empty, Field, Loading, Modal, useToast } from "../components/ui";
 
-export default function Skills() {
+export default function Skills(_props: { ctx?: any }) {
   const { t, locale } = useI18n();
   const { push } = useToast();
   const [items, setItems] = useState<any[] | null>(null);

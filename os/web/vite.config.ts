@@ -8,5 +8,14 @@ export default defineConfig({
     outDir: "../dist",
     emptyOutDir: true,
     assetsDir: "assets",
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ["react", "react-dom", "react-router-dom"],
+          motion: ["framer-motion"],
+        },
+      },
+    },
   },
 });

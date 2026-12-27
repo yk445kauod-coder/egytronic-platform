@@ -75,7 +75,7 @@ export default function Swarms({ ctx }: { ctx: any }) {
           <Field label={t("swarmAgents")}>
             <div className="grid g3" style={{ gap: 6 }}>
               {agents.filter((a) => a.slug !== "my-kortix").map((a) => (
-                <label key={a.slug} className="chip" style={{ cursor: "pointer", justifyContent: "flex-start", background: form.agents.includes(a.slug) ? "var(--orange-dim)" : "transparent", borderColor: form.agents.includes(a.slug) ? "rgba(255,106,0,.4)" : undefined }}>
+                <label key={a.slug} className="chip" style={{ cursor: "pointer", justifyContent: "flex-start", background: form.agents.includes(a.slug) ? "var(--accent-soft)" : "transparent", borderColor: form.agents.includes(a.slug) ? "rgba(255,106,0,.4)" : undefined }}>
                   <input type="checkbox" checked={form.agents.includes(a.slug)} onChange={() => toggleAgent(a.slug)} style={{ width: "auto" }} />
                   {a.name_en}
                 </label>

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { api, ApiError, clearKey, getKey, setKey } from "./api";
 import { useI18n } from "./i18n";
-import { Icon, ToastProvider, useToast } from "./components/ui";
+import { Icon, Kbd, ToastProvider, useToast } from "./components/ui";
 import Overview from "./pages/Overview";
 import Chat from "./pages/Chat";
 import Agents from "./pages/Agents";
@@ -30,25 +31,61 @@ const NAV: { group: string; items: [string, string, string][] }[] = [
 ];
 
 const TITLES: Record<string, string> = {
-  "/": "overview",
-  "/chat": "chat",
-  "/agents": "agents",
-  "/tasks": "kanban",
-  "/sessions": "sessions",
-  "/swarms": "swarms",
-  "/outcomes": "outcomes",
-  "/approvals": "approvals",
-  "/audit": "audit",
-  "/skills": "skills",
-  "/connectors": "connectors",
-  "/triggers": "triggers",
-  "/catalog": "catalog",
-  "/site": "site",
-  "/settings": "settings",
+  "/": "overview", "/chat": "chat", "/agents": "agents", "/tasks": "kanban", "/sessions": "sessions",
+  "/swarms": "swarms", "/outcomes": "outcomes", "/approvals": "approvals", "/audit": "audit",
+  "/skills": "skills", "/connectors": "connectors", "/triggers": "triggers", "/catalog": "catalog",
+  "/site": "site", "/settings": "settings",
 };
 
+const ease = [0.2, 0, 0, 1] as const;
+
+class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="panel" style={{ padding: 18 }}>
+        <div className="kicker">RENDER ERROR</div>
+        <h2 style={{ fontSize: 16, marginBottom: 8 }}>{this.state.error.message}</h2>
+        <pre className="code" style={{ whiteSpace: "pre-wrap", maxHeight: 320 }}>
+          {String(this.state.error.stack || "")}
+        </pre>
+        <button className="btn mt" onClick={() => this.setState({ error: null })}>retry</button>
+      </div>
+    );
+  }
+}
+
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <span className="clock">
+      {now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+    </span>
+  );
+}
+
+function Brand() {
+  return (
+    <div className="brand-mark">
+      <div className="brand-glyph" />
+      <div>
+        <div className="brand-name">EGYTRONIC<span>OS</span></div>
+        <div className="brand-sub">company operating system</div>
+      </div>
+    </div>
+  );
+}
+
 function Login({ onDone }: { onDone: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -72,80 +109,116 @@ function Login({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="login">
-      <aside className="aside">
-        <div>
-          <div className="brand-mark">
-            <div className="brand-glyph" />
-            <div className="brand-name">EGYTRONIC<span>OS</span></div>
-          </div>
-          <h1>
-            {t("overviewTitle").split("،")[0]}
-            <br />
-            <span>Egytronic OS</span>
-          </h1>
-          <p className="muted" style={{ maxWidth: "38ch" }}>{t("overviewLead")}</p>
-        </div>
-        <div className="spec-list">
-          <div><b>17</b> agent · 12 departments</div>
-          <div><b>77</b> verified templates · 43 sellable products</div>
-          <div><b>0</b> Docker · <b>0</b> paid services</div>
-          <div>{t("poweredBy")}</div>
-        </div>
-      </aside>
-      <div className="form">
-        <div className="brand-sub" style={{ marginBottom: 20 }}>EGYTRONIC / OS</div>
-        <h2>{t("loginTitle")}</h2>
-        <p>{t("loginSub")}</p>
+      <motion.div className="login-card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease }}>
+        <Brand />
+        <h1>{locale === "ar" ? "دخول المالك" : "Owner access"}</h1>
+        <p className="sub">
+          {locale === "ar"
+            ? "مفتاح واحد يفتح الشركة كلها: الوكلاء، المهام، الجلسات، الموقع والتحليلات."
+            : "One key opens the whole company: agents, tasks, sessions, site and analytics."}
+        </p>
         <form onSubmit={submit}>
-          <label className="field">
-            <span>{t("apiKey")}</span>
-            <input type="password" value={value} onChange={(e) => setValue(e.target.value)} placeholder="eos_••••••••" autoFocus />
-          </label>
-          {error && <div className="badge err" style={{ marginBottom: 12 }}>{error}</div>}
-          <button className="btn primary" type="submit" disabled={busy || !value.trim()} style={{ width: "100%", padding: "10px 14px" }}>
-            {busy ? <i className="spin" /> : <Icon name="key" />} {t("enter")}
+          <div className="field-wrap">
+            <Icon name="key" size={15} />
+            <input
+              type="password"
+              value={value}
+              autoFocus
+              onChange={(e) => setValue(e.target.value)}
+              placeholder="eos_…"
+              spellCheck={false}
+              autoComplete="off"
+            />
+          </div>
+          {error && <div className="badge err" style={{ marginTop: 10 }}>{error}</div>}
+          <button className="btn primary" type="submit" disabled={busy || !value.trim()}>
+            {busy ? <i className="spin" /> : <Icon name="key" size={14} />}
+            {busy ? (locale === "ar" ? "بيتحقق…" : "checking…") : locale === "ar" ? "افتح الشركة" : "Enter the company"}
           </button>
         </form>
-        <div className="dim small" style={{ marginTop: 18 }}>
-          {t("permissionsHint")}
+        <div className="login-foot">
+          <div className="row">intake → triage → outcome → tasks → sessions → verify → approve → audit</div>
+          <div className="chips">
+            <span className="chip">17 agents</span>
+            <span className="chip">77 templates</span>
+            <span className="chip">D1 · Cloudflare</span>
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function Palette({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
+  const [q, setQ] = useState("");
+  const [i, setI] = useState(0);
+  const items = useMemo(
+    () => NAV.flatMap((g) => g.items.map(([to, label, icon]) => ({ to, label, icon, group: g.group }))),
+    []
+  );
+  const filtered = items.filter((it) => !q || t(it.label).includes(q) || it.to.includes(q) || t(it.group).includes(q));
+
+  useEffect(() => setI(0), [q]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowDown") { e.preventDefault(); setI((n) => Math.min(filtered.length - 1, n + 1)); }
+      if (e.key === "ArrowUp") { e.preventDefault(); setI((n) => Math.max(0, n - 1)); }
+      if (e.key === "Enter" && filtered[i]) { window.location.assign(filtered[i].to); onClose(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [filtered, i, onClose]);
+
+  return (
+    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()} style={{ alignItems: "flex-start" }}>
+      <div className="palette">
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search") + "…"} />
+        <div className="list">
+          {filtered.map((it, idx) => (
+            <a key={it.to} href={it.to} className={`list-row ${idx === i ? "on" : ""}`} onMouseEnter={() => setI(idx)}>
+              <Icon name={it.icon} size={14} />
+              <span>{t(it.label)}</span>
+              <span className="spacer" />
+              <span className="idx">{it.to}</span>
+            </a>
+          ))}
+          {filtered.length === 0 && <div className="empty">∅</div>}
         </div>
       </div>
     </div>
   );
 }
 
-function Clock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return <span className="clock">{now.toLocaleTimeString("en-GB")} · UTC{(-now.getTimezoneOffset() / 60 >= 0 ? "+" : "") + -now.getTimezoneOffset() / 60}</span>;
-}
-
 function Shell({ state, refresh, children }: { state: OsState; refresh: () => void; children: ReactNode }) {
-  const { t, toggle, locale } = useI18n();
+  const { t, locale, toggle } = useI18n();
   const location = useLocation();
-  const counts: Record<string, number> = {
-    approvals: state?.counts?.approvals_pending ?? 0,
-    kanban: state?.counts?.tasks_open ?? 0,
-    sessions: state?.counts?.sessions_live ?? 0,
-    agents: state?.counts?.agents ?? 0,
-  };
-  const key = location.pathname.startsWith("/agents/") ? "/agents" : location.pathname;
+  const [palette, setPalette] = useState(false);
+  const [rail, setRail] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); }
+      if (e.altKey && e.key.toLowerCase() === "l") { e.preventDefault(); toggle(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggle]);
+
+  useEffect(() => { setRail(false); }, [location.pathname]);
+
+  const key = "/" + (location.pathname.split("/")[1] || "");
   const title = t(TITLES[key] || "overview");
+  const counts: Record<string, number> = {
+    agents: state?.counts?.agents, tasks: state?.counts?.tasks_open, approvals: state?.counts?.approvals_pending,
+  };
 
   return (
     <div className="shell">
-      <nav className="rail">
-        <div className="brand">
-          <div className="brand-mark">
-            <div className="brand-glyph" />
-            <div className="brand-name">EGYTRONIC<span>OS</span></div>
-          </div>
-          <div className="brand-sub">{t("brand.sub")}</div>
-        </div>
-        <div className="nav">
+      <nav className={`rail ${rail ? "open" : ""}`}>
+        <div className="rail-head"><Brand /></div>
+        <div className="rail-scroll">
           {NAV.map((group) => (
             <div key={group.group}>
               <div className="nav-group">{t(group.group)}</div>
@@ -166,26 +239,52 @@ function Shell({ state, refresh, children }: { state: OsState; refresh: () => vo
           </div>
           <div className="health-row">
             <span>{t("modelChain")}</span>
-            <span className="dim">{(state?.model_chain || []).length || 4}×</span>
+            <span className="mono">{(state?.model_chain || []).length || 4}×</span>
           </div>
           <button className="btn ghost sm" onClick={toggle} style={{ justifyContent: "space-between" }}>
             {locale === "ar" ? "English" : "العربية"} <span className="mono dim">⌥L</span>
           </button>
         </div>
       </nav>
+
       <div className="main">
         <header className="topbar">
-          <span className="crumb">EGYTRONIC / {t(TITLES[key] || "overview").toUpperCase()}</span>
-          <h1>{title}</h1>
+          <div>
+            <div className="crumb">EGYTRONIC / {title.toUpperCase()}</div>
+          </div>
           <div className="spacer" />
+          <button className="btn ghost sm" onClick={() => setPalette(true)} style={{ gap: 8 }}>
+            <Icon name="search" size={13} />
+            <span className="mono tiny dim">{t("search")}</span>
+            <Kbd>⌘K</Kbd>
+          </button>
           <Clock />
-          <button className="btn ghost sm" onClick={refresh} title={t("refresh")}><Icon name="refresh" size={13} /></button>
-          <button className="btn ghost sm" onClick={() => { clearKey(); location.pathname !== "/" && (window.location.href = "/"); window.location.reload(); }} title={t("logout")}>
-            <Icon name="logout" size={13} />
+          <button className="btn ghost icon" onClick={refresh} title={t("refresh")}><Icon name="refresh" size={14} /></button>
+          <button
+            className="btn ghost icon"
+            title={t("logout")}
+            onClick={() => { clearKey(); window.location.href = "/"; window.location.reload(); }}
+          >
+            <Icon name="logout" size={14} />
           </button>
         </header>
-        <main className="page">{children}</main>
+
+        <main className="page">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.22, ease }}
+            >
+              <Boundary key={location.pathname}>{children}</Boundary>
+            </motion.div>
+          </AnimatePresence>
+        </main>
       </div>
+
+      {palette && <Palette onClose={() => setPalette(false)} />}
     </div>
   );
 }
@@ -201,11 +300,8 @@ function App() {
       setState(data);
       setAuthed(true);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        setAuthed(false);
-      } else {
-        push((err as Error).message, true);
-      }
+      if (err instanceof ApiError && err.status === 401) setAuthed(false);
+      else push((err as Error).message, true);
     }
   }, [push]);
 
@@ -214,23 +310,12 @@ function App() {
     else setAuthed(false);
   }, [refresh]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.altKey && (e.key === "l" || e.key === "L")) {
-        e.preventDefault();
-        document.querySelector<HTMLButtonElement>(".rail-foot .btn")?.click();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   const ctx = useMemo(() => ({ state, refresh, push }), [state, refresh, push]);
 
   if (authed === null) {
     return <div className="loading" style={{ minHeight: "100vh", justifyContent: "center" }}><i className="spin" /> EGYTRONIC OS</div>;
   }
-  if (!authed) return <Login onDone={() => { refresh(); }} />;
+  if (!authed) return <Login onDone={() => refresh()} />;
 
   return (
     <Shell state={state} refresh={refresh}>

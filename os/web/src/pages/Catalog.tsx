@@ -5,7 +5,7 @@ import { Badge, Empty, Loading, useToast } from "../components/ui";
 
 const LICENSE_TONE: Record<string, string> = { permissive: "ok", restricted: "err", unverified: "warn" };
 
-export default function Catalog() {
+export default function Catalog(_props: { ctx?: any }) {
   const { t, locale } = useI18n();
   const { push } = useToast();
   const [tab, setTab] = useState<"templates" | "products">("templates");

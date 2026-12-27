@@ -1,55 +1,42 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Activity, AlertTriangle, ArrowUpRight, BookOpen, Boxes, Brain, Check, CheckCheck, Circle,
+  ClipboardList, Clock, Copy, Cpu, FileText, GitBranch, Globe, Inbox, Key, LayoutDashboard,
+  ListChecks, LogOut, MessageSquare, Network, Package, Play, Plus, RefreshCw, Send, Settings,
+  Search, ShieldCheck, Sparkles, Target, Users, X, Zap,
+} from "lucide-react";
 import { useI18n } from "../i18n";
 
-const PATHS: Record<string, string> = {
-  overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
-  chat: "M4 4h16v12H8l-4 4z",
-  agents: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 11a2.5 2.5 0 1 0 0-5M22 20c0-2.6-1.6-4.8-4-5.6",
-  kanban: "M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z",
-  sessions: "M4 5h16v12H4zM8 21h8M12 17v4",
-  outcomes: "M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
-  approvals: "M4 4h16v16H4zM8 12l3 3 5-6",
-  audit: "M5 3h11l3 3v15H5zM8 9h8M8 13h8M8 17h5",
-  skills: "M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2zM8 7h8M8 11h8",
-  connectors: "M9 3v6M15 3v6M6 9h12v4a6 6 0 0 1-12 0zM12 19v2",
-  triggers: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
-  swarms: "M12 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM19 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 7v6M12 13l-6 4M12 13l6 4",
-  catalog: "M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10",
-  site: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.4 4 5.6 4 9s-1.5 6.6-4 9c-2.5-2.4-4-5.6-4-9s1.5-6.6 4-9z",
-  settings: "M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4",
-  logout: "M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9",
-  plus: "M12 5v14M5 12h14",
-  refresh: "M20 11a8 8 0 1 0-2.3 6.7M20 5v6h-6",
-  send: "M4 20l16-8L4 4v6l10 2-10 2z",
-  check: "M5 13l4 4L19 7",
-  x: "M6 6l12 12M18 6L6 18",
-  play: "M7 4l13 8-13 8z",
-  external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
-  copy: "M9 9h11v11H9zM4 15V4h11",
-  key: "M14 7a4 4 0 1 1-3.5 5.9L4 19.4V21H3v-3l7-7A4 4 0 0 1 14 7z",
+const ICONS: Record<string, any> = {
+  overview: LayoutDashboard, chat: MessageSquare, agents: Users, kanban: ListChecks,
+  sessions: Activity, outcomes: Target, approvals: ShieldCheck, audit: FileText,
+  skills: BookOpen, connectors: Network, triggers: Zap, swarms: GitBranch,
+  catalog: Package, site: Globe, settings: Settings, logout: LogOut, plus: Plus,
+  refresh: RefreshCw, send: Send, check: Check, x: X, play: Play, external: ArrowUpRight,
+  copy: Copy, key: Key, inbox: Inbox, cpu: Cpu, brain: Brain, boxes: Boxes,
+  clock: Clock, sparkles: Sparkles, checkCheck: CheckCheck, alert: AlertTriangle,
+  clipboard: ClipboardList, circle: Circle, search: Search,
 };
 
-export function Icon({ name, size = 15 }: { name: string; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true">
-      <path d={PATHS[name] || PATHS.overview} />
-    </svg>
-  );
+export function Icon({ name, size = 15, className = "" }: { name: string; size?: number; className?: string }) {
+  const Cmp = ICONS[name] || Circle;
+  return <Cmp size={size} strokeWidth={1.9} className={className} aria-hidden />;
 }
 
-export function Badge({ tone, children, dot = true }: { tone?: "ok" | "run" | "warn" | "err" | "info" | string; children: ReactNode; dot?: boolean }) {
-  return (
-    <span className={`badge ${tone || ""}`}>
-      {dot && <i className="dot" style={{ background: "currentColor" }} />}
-      {children}
-    </span>
-  );
+export function Avatar({ label, size = "sm", accent = false }: { label: string; size?: "sm" | "lg"; accent?: boolean }) {
+  const text = (label || "?").trim().slice(0, 2).toUpperCase();
+  return <span className={`avatar ${size === "lg" ? "lg" : ""} ${accent ? "accent" : ""}`}>{text}</span>;
+}
+
+export function Badge({ tone, children, dot = true }: { tone?: string; children: ReactNode; dot?: boolean }) {
+  return <span className={`badge ${tone || ""}`} style={dot ? undefined : { paddingInlineStart: 7 }}>{children}</span>;
 }
 
 const STATUS_TONE: Record<string, string> = {
-  done: "ok", completed: "ok", approved: "ok", active: "ok", verified: "ok",
+  done: "ok", completed: "ok", approved: "ok", active: "ok", verified: "ok", online: "ok",
   in_progress: "run", running: "run", queued: "run", verifying: "run", review: "warn",
-  blocked: "err", failed: "err", rejected: "err",
+  blocked: "err", failed: "err", rejected: "err", offline: "err",
   todo: "info", pending: "warn", draft: "",
 };
 
@@ -63,9 +50,8 @@ export function Panel({ title, right, children, padded = true, className = "" }:
     <section className={`panel ${className}`}>
       {(title || right) && (
         <div className="panel-head">
-          {typeof title === "string" ? <h2>{title}</h2> : title}
-          <div className="spacer" />
-          {right}
+          {typeof title === "string" ? <h3>{title}</h3> : title}
+          {right && <div className="right">{right}</div>}
         </div>
       )}
       <div className={padded ? "panel-body" : ""}>{children}</div>
@@ -73,13 +59,49 @@ export function Panel({ title, right, children, padded = true, className = "" }:
   );
 }
 
-export function Stat({ label, value, foot, accent }: { label: string; value: ReactNode; foot?: string; accent?: boolean }) {
+export function PageHead({ kicker, title, lead, actions }: { kicker?: string; title: ReactNode; lead?: string; actions?: ReactNode }) {
   return (
-    <div className={`stat panel ${accent ? "accent" : ""}`}>
+    <header className="page-head">
+      <div style={{ minWidth: 0 }}>
+        {kicker && <div className="kicker">{kicker}</div>}
+        <h2>{title}</h2>
+        {lead && <p>{lead}</p>}
+      </div>
+      {actions && <div className="btn-row" style={{ marginInlineStart: "auto" }}>{actions}</div>}
+    </header>
+  );
+}
+
+function useCountUp(target: number, duration = 700) {
+  const [value, setValue] = useState(0);
+  const from = useRef(0);
+  useEffect(() => {
+    const start = performance.now();
+    const origin = from.current;
+    let raf = 0;
+    const step = (now: number) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setValue(Math.round(origin + (target - origin) * eased));
+      if (p < 1) raf = requestAnimationFrame(step);
+      else from.current = target;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, duration]);
+  return value;
+}
+
+export function Stat({ label, value, note, foot, tone, accent }: { label: string; value: ReactNode; note?: string; foot?: string; tone?: string; accent?: boolean }) {
+  const numeric = typeof value === "number" ? value : null;
+  const shown = useCountUp(numeric ?? 0);
+  const cls = tone ? tone : accent ? "accent" : "";
+  return (
+    <motion.div className={`stat ${cls}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.2, 0, 0, 1] }}>
       <div className="label">{label}</div>
-      <div className="value num">{value}</div>
-      {foot && <div className="foot">{foot}</div>}
-    </div>
+      <div className="value">{numeric !== null ? shown.toLocaleString("en-US") : value}</div>
+      {(note || foot) && <div className="note">{note || foot}</div>}
+    </motion.div>
   );
 }
 
@@ -93,31 +115,122 @@ export function Loading({ label }: { label?: string }) {
   );
 }
 
-export function Empty({ label }: { label?: string }) {
+export function Empty({ label, children }: { label?: string; children?: ReactNode }) {
   const { t } = useI18n();
   return (
     <div className="empty">
       <span className="mono">∅</span>
-      {label || t("empty")}
+      {children || label || t("empty")}
     </div>
   );
 }
 
 export function Modal({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-label={title}>
+      <motion.div className="modal" role="dialog" aria-label={title} initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}>
         <div className="modal-head">
           <h3>{title}</h3>
-          <div className="spacer" style={{ flex: 1 }} />
-          <button className="btn ghost sm" onClick={onClose} aria-label="close">
-            <Icon name="x" size={13} />
-          </button>
+          <div className="spacer" />
+          <button className="btn ghost sm" onClick={onClose} aria-label="close"><Icon name="x" size={13} /></button>
         </div>
         <div className="modal-body">{children}</div>
-        {footer && <div className="panel-head" style={{ borderBottom: "none", borderTop: "1px solid var(--line)" }}>{footer}</div>}
-      </div>
+        {footer && <div className="foot">{footer}</div>}
+      </motion.div>
     </div>
+  );
+}
+
+export function Drawer({ title, onClose, children, footer }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  return (
+    <>
+      <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()} />
+      <aside className="drawer">
+        <div className="modal-head">
+          <h3>{title}</h3>
+          <div className="spacer" />
+          <button className="btn ghost sm" onClick={onClose} aria-label="close"><Icon name="x" size={13} /></button>
+        </div>
+        <div className="modal-body" style={{ flex: 1 }}>{children}</div>
+        {footer && <div className="foot">{footer}</div>}
+      </aside>
+    </>
+  );
+}
+
+export function Tabs({ value, options, onChange }: { value: string; options: [string, string][]; onChange: (v: string) => void }) {
+  return (
+    <div className="tabs" role="tablist">
+      {options.map(([key, label]) => (
+        <button key={key} role="tab" aria-selected={value === key} className={value === key ? "on" : ""} onClick={() => onChange(key)}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+export function Meter({ value, max = 100, tone }: { value: number; max?: number; tone?: string }) {
+  const pct = Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100));
+  return (
+    <div className="meter">
+      <motion.span initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.6, ease: [0.2, 0, 0, 1] }} style={tone ? { background: tone } : undefined} />
+    </div>
+  );
+}
+
+export function Bars({ data, height = 132 }: { data: { day: string; hits: number }[]; height?: number }) {
+  const max = Math.max(1, ...data.map((d) => d.hits));
+  return (
+    <div className="bars" style={{ height }}>
+      {data.map((d, i) => (
+        <div key={d.day} title={`${d.day} · ${d.hits}`}>
+          <motion.i
+            initial={{ height: 0 }}
+            animate={{ height: `${Math.max(2, (d.hits / max) * 100)}%` }}
+            transition={{ duration: 0.5, delay: i * 0.02, ease: [0.2, 0, 0, 1] }}
+            style={d.hits ? { background: "var(--accent)" } : undefined}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function CopyButton({ value, label = "copy" }: { value: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      className="btn ghost sm"
+      onClick={async () => {
+        await navigator.clipboard.writeText(value);
+        setDone(true);
+        setTimeout(() => setDone(false), 1400);
+      }}
+    >
+      <Icon name={done ? "check" : "copy"} size={12} /> {label}
+    </button>
+  );
+}
+
+export function Kbd({ children }: { children: ReactNode }) {
+  return (
+    <kbd
+      style={{
+        fontFamily: "var(--font-mono)",
+        fontSize: 10,
+        padding: "1px 5px",
+        borderRadius: 4,
+        border: "1px solid var(--border)",
+        background: "var(--surface-2)",
+        color: "var(--fg-muted)",
+      }}
+    >
+      {children}
+    </kbd>
   );
 }
 
@@ -135,9 +248,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      {toasts.map((toast) => (
-        <div key={toast.id} className={`toast ${toast.error ? "err" : ""}`}>{toast.message}</div>
-      ))}
+      <div className="toasts">
+        <AnimatePresence>
+          {toasts.map((toast) => (
+            <motion.div
+              key={toast.id}
+              className={`toast ${toast.error ? "err" : ""}`}
+              initial={{ opacity: 0, y: 10, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 6, scale: 0.98 }}
+              transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+            >
+              <Icon name={toast.error ? "alert" : "check"} size={13} />
+              {toast.message}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
     </ToastContext.Provider>
   );
 }
@@ -147,7 +274,7 @@ export const useToast = () => useContext(ToastContext);
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="field">
-      <span>{label}</span>
+      <span className="label">{label}</span>
       {children}
     </label>
   );
@@ -165,3 +292,9 @@ export function timeAgo(value?: string | null): string {
   if (hours < 24) return `${hours}h`;
   return `${Math.round(hours / 24)}d`;
 }
+
+export const DEPT_AR: Record<string, string> = {
+  leadership: "القيادة", product: "المنتج", engineering: "الهندسة", operations: "التشغيل",
+  design: "التصميم", marketing: "التسويق", sales: "المبيعات", support: "الدعم",
+  finance: "المالية", data: "البيانات", people: "الموارد", quality: "الجودة", general: "عام",
+};

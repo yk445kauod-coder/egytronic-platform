@@ -5,7 +5,7 @@ import { Badge, Empty, Field, Loading, Modal, StatusBadge, useToast } from "../c
 
 const RISK_TONE: Record<string, string> = { read: "ok", write: "warn", destructive: "err" };
 
-export default function Connectors() {
+export default function Connectors(_props: { ctx?: any }) {
   const { t, locale } = useI18n();
   const { push } = useToast();
   const [items, setItems] = useState<any[] | null>(null);
