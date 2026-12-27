@@ -81,16 +81,23 @@ npx wrangler secret put CRON_SECRET
 
 ## 5) الأسرار
 
-تُضبط بـ`wrangler pages secret put` ولا تُكتب في git أبداً:
+كل الأسرار في Cloudflare فقط، بـ`wrangler pages secret put`، ولا تُكتب في git أبداً:
 
 | Secret | الاستخدام |
 |---|---|
 | `OS_KEY` | مفتاح الدخول للواجهة والـAPI (يُحفظ في المتصفح فقط) |
-| `CRON_SECRET` | مصادقة `/api/cron/tick` |
+| `CRON_SECRET` | مصادقة `/api/cron/tick` (يحمله cron worker) |
 | `GITHUB_TOKEN` | `repository_dispatch` إلى Actions |
 | `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `POLLINATIONS_API_KEY` | سلسلة الموديلات المجانية |
 
-على GitHub (Settings → Secrets → Actions): نفس المفاتيح + `CLOUDFLARE_ACCOUNT_ID` و`CLOUDFLARE_API_TOKEN` (لـWorkers AI في runner).
+**لا توجد أسرار في GitHub.** كل جلسة تحصل على `run_token` عشوائي (128 بت) يُخزَّن في
+`os_sessions.run_token` ويُرسل مع الـdispatch. الـrunner يستخدمه فقط لـ:
+
+- `POST /api/llm` — إكمال الموديل على السيرفر (المفاتيح لا تخرج من Cloudflare).
+- `POST /api/callback` — إرجاع النتيجة، ومرفوض لو الـtoken لا يطابق الجلسة.
+
+وباقي سياق التشغيل (prompt الوكيل، مهاراته، المهمة) يسافر داخل `client_payload`.
+الـtoken ينتهي عملياً بانتهاء الجلسة، وأثره محدود بجلسة واحدة.
 
 **بدّل كل المفاتيح بعد التجربة** (هي مكشوفة في محادثة الإنشاء).
 
@@ -109,4 +116,8 @@ npx wrangler secret put CRON_SECRET
 - حساب Cloudflare على حد 10 قواعد D1، لذا OS يشارك قاعدة `egytronic-contact` بجداول `os_*`.
 - R2 يحتاج طريقة دفع حتى في الطبقة المجانية → الذاكرة في D1 + تصدير git/Drive.
 - Gemini قد يكون بطيئاً/محجوباً من بعض الشبكات؛ يوجد circuit breaker (5 دقائق) وسلسلة بديلة.
-- Workers AI عبر binding `AI` في Pages؛ وفي runner عبر REST.
+- Workers AI عبر binding `AI` في Pages؛ والموديل الافتراضي `@cf/openai/gpt-oss-120b`.
+- Pollinations المجاني يحدّ 100 رد/يوم لكل شبكة، وCloudflare تشترك في نفس الشبكة → 402 عند الاستهلاك.
+- حساب Workers على الطبقة المجانية مسموح له 5 cron triggers فقط، وكلها مستخدمة؛ لذلك
+  `os-tick.yml` يوقظ الـcron worker كل 15 دقيقة عبر HTTP بدل الـschedule الأصلي.
+- حد D1 هو 10 قواعد لكل حساب، والـOS يشارك قاعدة `egytronic-contact`.
