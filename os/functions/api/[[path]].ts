@@ -6,12 +6,14 @@ import * as agents from '../_lib/handlers/agents';
 import * as work from '../_lib/handlers/work';
 import * as chat from '../_lib/handlers/chat';
 import * as catalog from '../_lib/handlers/catalog';
+import * as site from '../_lib/handlers/site';
 
 type Ctx = { request: Request; env: Env; params: Record<string, string>; url: URL };
 type Handler = (ctx: Ctx) => Promise<Response>;
 
 const routes: [string, string, Handler][] = [
   ['GET', 'health', system.health],
+  ['GET', 'site', site.site],
   ['GET', 'state', system.state],
   ['GET', 'models', system.models],
   ['GET', 'config', system.config],

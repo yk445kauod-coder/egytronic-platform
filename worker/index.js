@@ -193,6 +193,9 @@ const publicMember = (row) => {
   return rest;
 };
 
+const sessionCookie = (id, maxAge) =>
+  `${SESSION_COOKIE}=${id}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+
 const readCookie = (request, name) => {
   const header = request.headers.get("cookie") || "";
   for (const part of header.split(";")) {
@@ -220,13 +223,18 @@ async function sessionWho(request, env) {
 
 /* Members see the channels they were added to; owners and managers see everything. */
 async function joinTeamChannels(env, memberId) {
-  await env.DB
-    .prepare(
-      `INSERT OR IGNORE INTO channel_members (channel_id, member_id)
-       SELECT id, ? FROM channels WHERE kind = 'team'`
-    )
-    .bind(memberId)
-    .run();
+  // A missing channels table must never block a login.
+  try {
+    await env.DB
+      .prepare(
+        `INSERT OR IGNORE INTO channel_members (channel_id, member_id)
+         SELECT id, ? FROM channels WHERE kind = 'team'`
+      )
+      .bind(memberId)
+      .run();
+  } catch {
+    /* team channels are optional */
+  }
 }
 
 // ── OAuth 2.1: authorization code + PKCE ─────────────────────────────

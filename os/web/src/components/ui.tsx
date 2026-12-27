@@ -15,6 +15,7 @@ const PATHS: Record<string, string> = {
   triggers: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
   swarms: "M12 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM19 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 7v6M12 13l-6 4M12 13l6 4",
   catalog: "M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10",
+  site: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.4 4 5.6 4 9s-1.5 6.6-4 9c-2.5-2.4-4-5.6-4-9s1.5-6.6 4-9z",
   settings: "M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4",
   logout: "M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9",
   plus: "M12 5v14M5 12h14",

@@ -24,6 +24,7 @@ const ar: Dict = {
   triggers: "المشغّلات",
   swarms: "الأسراب",
   catalog: "المنتجات والقوالب",
+  site: "الموقع والتحليلات",
   settings: "الإعدادات",
 
   loading: "جارٍ التحميل",
@@ -159,6 +160,7 @@ const en: Dict = {
   triggers: "Triggers",
   swarms: "Swarms",
   catalog: "Products & Templates",
+  site: "Site & Analytics",
   settings: "Settings",
 
   loading: "Loading",

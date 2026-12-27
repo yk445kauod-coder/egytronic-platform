@@ -16,12 +16,13 @@ import Connectors from "./pages/Connectors";
 import Triggers from "./pages/Triggers";
 import Swarms from "./pages/Swarms";
 import Catalog from "./pages/Catalog";
+import Site from "./pages/Site";
 import Settings from "./pages/Settings";
 
 export type OsState = any;
 
 const NAV: { group: string; items: [string, string, string][] }[] = [
-  { group: "nav.command", items: [["/", "overview", "overview"], ["/chat", "chat", "chat"]] },
+  { group: "nav.command", items: [["/", "overview", "overview"], ["/chat", "chat", "chat"], ["/site", "site", "site"]] },
   { group: "nav.work", items: [["/agents", "agents", "agents"], ["/tasks", "kanban", "kanban"], ["/sessions", "sessions", "sessions"], ["/swarms", "swarms", "swarms"]] },
   { group: "nav.govern", items: [["/outcomes", "outcomes", "outcomes"], ["/approvals", "approvals", "approvals"], ["/audit", "audit", "audit"]] },
   { group: "nav.library", items: [["/skills", "skills", "skills"], ["/connectors", "connectors", "connectors"], ["/triggers", "triggers", "triggers"], ["/catalog", "catalog", "catalog"]] },
@@ -42,6 +43,7 @@ const TITLES: Record<string, string> = {
   "/connectors": "connectors",
   "/triggers": "triggers",
   "/catalog": "catalog",
+  "/site": "site",
   "/settings": "settings",
 };
 
@@ -247,6 +249,7 @@ function App() {
         <Route path="/triggers" element={<Triggers ctx={ctx} />} />
         <Route path="/swarms" element={<Swarms ctx={ctx} />} />
         <Route path="/catalog" element={<Catalog ctx={ctx} />} />
+        <Route path="/site" element={<Site />} />
         <Route path="/settings" element={<Settings ctx={ctx} />} />
         <Route path="*" element={<Overview ctx={ctx} />} />
       </Routes>

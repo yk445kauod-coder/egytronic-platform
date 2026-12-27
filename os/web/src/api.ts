@@ -46,6 +46,7 @@ const patch = <T = any>(path: string, body?: unknown) => req<T>(path, { method: 
 export const api = {
   health: () => get("health"),
   state: () => get("state"),
+  site: () => get("site"),
   models: () => get("models"),
   config: () => get("config"),
   audit: (limit = 150) => get(`audit?limit=${limit}`),
