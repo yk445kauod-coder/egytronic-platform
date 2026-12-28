@@ -147,7 +147,7 @@ async function startSession(env: Env, agentId: string | null, taskId: string | n
       capability: (task as any)?.capability || null,
       kind: agent?.slug === 'webby' ? 'builder' : 'task',
       // stays inside `task`: client_payload is capped at 10 top-level keys
-      mcp: agent?.slug === 'webby' ? ['filesystem'] : [],
+      mcp: agent?.slug === 'webby' ? ['powerup', 'filesystem'] : ['powerup'],
     },
   });
   await run(env, `UPDATE os_sessions SET status=?, log=? WHERE id=?`, dispatch.ok ? 'running' : 'queued', dispatch.detail || null, sessionId);
