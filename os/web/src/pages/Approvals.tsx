@@ -31,7 +31,7 @@ export default function Approvals({ ctx }: { ctx: any }) {
     <>
       <div className="hero" style={{ paddingTop: 0 }}>
         <div className="kicker">REVIEW CENTER — {pending.length} PENDING</div>
-        <h1 style={{ fontSize: 28 }}>{locale === "ar" ? <>لا تسليم <span className="orange">بلا موافقة</span>.</> : <>Nothing ships <span className="orange">without a decision</span>.</>}</h1>
+        <h1>{locale === "ar" ? <>لا تسليم <span className="orange">بلا موافقة</span>.</> : <>Nothing ships <span className="orange">without a decision</span>.</>}</h1>
         <p>{locale === "ar" ? "كل تغيير خطر أو تسليم للعميل يمر من هنا. القرار يُسجَّل في التدقيق باسم من اتخذه." : "Every risky change or client delivery passes here. The decision is written to the audit log with the actor."}</p>
       </div>
 

@@ -216,7 +216,8 @@ function Shell({ state, refresh, children }: { state: OsState; refresh: () => vo
 
   return (
     <div className="shell">
-      <nav className={`rail ${rail ? "open" : ""}`}>
+      <div className={`rail-scrim ${rail ? "on" : ""}`} onClick={() => setRail(false)} aria-hidden="true" />
+      <nav className={`rail ${rail ? "open" : ""}`} aria-hidden={!rail && undefined}>
         <div className="rail-head"><Brand /></div>
         <div className="rail-scroll">
           {NAV.map((group) => (
@@ -249,14 +250,22 @@ function Shell({ state, refresh, children }: { state: OsState; refresh: () => vo
 
       <div className="main">
         <header className="topbar">
+          <button
+            className="btn ghost icon menu-btn"
+            onClick={() => setRail(true)}
+            aria-label="menu"
+            aria-expanded={rail}
+          >
+            <Icon name="menu" size={18} />
+          </button>
           <div>
             <div className="crumb">EGYTRONIC / {title.toUpperCase()}</div>
           </div>
           <div className="spacer" />
-          <button className="btn ghost sm" onClick={() => setPalette(true)} style={{ gap: 8 }}>
+          <button className="btn ghost sm search-btn" onClick={() => setPalette(true)} style={{ gap: 8 }} aria-label={t("search")}>
             <Icon name="search" size={13} />
-            <span className="mono tiny dim">{t("search")}</span>
-            <Kbd>⌘K</Kbd>
+            <span className="mono tiny dim search-label">{t("search")}</span>
+            <span className="search-kbd"><Kbd>⌘K</Kbd></span>
           </button>
           <Clock />
           <button className="btn ghost icon" onClick={refresh} title={t("refresh")}><Icon name="refresh" size={14} /></button>

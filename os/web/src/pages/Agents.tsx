@@ -25,7 +25,7 @@ function AgentGrid() {
     <>
       <div className="hero" style={{ paddingTop: 0 }}>
         <div className="kicker">TEAM — {agents.length} AGENTS</div>
-        <h1 style={{ fontSize: 28 }}>{locale === "ar" ? <>فريق <span className="orange">وكلاء</span> لكل قسم.</> : <>An <span className="orange">agent team</span> per department.</>}</h1>
+        <h1>{locale === "ar" ? <>فريق <span className="orange">وكلاء</span> لكل قسم.</> : <>An <span className="orange">agent team</span> per department.</>}</h1>
         <p>{t("permissionsHint")}</p>
       </div>
 

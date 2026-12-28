@@ -35,7 +35,7 @@ export default function Triggers({ ctx }: { ctx: any }) {
     <>
       <div className="hero" style={{ paddingTop: 0 }}>
         <div className="kicker">TRIGGERS — CRON + WEBHOOK + EVENT</div>
-        <h1 style={{ fontSize: 28 }}>{locale === "ar" ? <>الشركة تعمل <span className="orange">بدون أن تُطلَب</span>.</> : <>The company works <span className="orange">without being asked</span>.</>}</h1>
+        <h1>{locale === "ar" ? <>الشركة تعمل <span className="orange">بدون أن تُطلَب</span>.</> : <>The company works <span className="orange">without being asked</span>.</>}</h1>
         <p>{locale === "ar" ? "مشغّلات مجدولة (Cloudflare Cron) وأحداث (webhook) تفتح جلسات وتوزّع مهام تلقائياً." : "Scheduled triggers (Cloudflare Cron) and inbound events (webhook) open sessions and assign tasks automatically."}</p>
       </div>
 

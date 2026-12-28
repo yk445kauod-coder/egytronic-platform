@@ -44,7 +44,7 @@ export default function Chat({ ctx }: { ctx: any }) {
     const el = areaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(180, el.scrollHeight)}px`;
+    el.style.height = input ? `${Math.min(180, el.scrollHeight)}px` : "";
   }, [input]);
 
   const send = async (text?: string) => {
@@ -69,7 +69,7 @@ export default function Chat({ ctx }: { ctx: any }) {
   const suggestions = locale === "ar" ? SUGGESTIONS_AR : SUGGESTIONS_EN;
 
   return (
-    <>
+    <div className="chat-page">
       <PageHead
         kicker="MY KORTIX — ROUTER"
         title={locale === "ar" ? <>اطلب بالعربي، <span className="orange">والباقي علينا.</span></> : <>Ask in plain words. <span className="orange">The org handles the rest.</span></>}
@@ -150,7 +150,7 @@ export default function Chat({ ctx }: { ctx: any }) {
                 }
               }}
             />
-            <div className="flex between mono tiny dim" style={{ marginTop: 6 }}>
+            <div className="flex between mono tiny dim composer-hint" style={{ marginTop: 6 }}>
               <span>Enter ↵ {locale === "ar" ? "إرسال" : "send"} · Shift+Enter {locale === "ar" ? "سطر" : "newline"}</span>
               <span>{input.length ? `${input.length}` : "—"}</span>
             </div>
@@ -182,6 +182,6 @@ export default function Chat({ ctx }: { ctx: any }) {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

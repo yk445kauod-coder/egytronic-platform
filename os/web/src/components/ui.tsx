@@ -4,7 +4,7 @@ import {
   Activity, AlertTriangle, ArrowUpRight, BookOpen, Boxes, Brain, Check, CheckCheck, Circle,
   ClipboardList, Clock, Copy, Cpu, FileText, GitBranch, Globe, Inbox, Key, LayoutDashboard,
   ListChecks, LogOut, MessageSquare, Network, Package, Play, Plus, RefreshCw, Send, Settings,
-  Search, ShieldCheck, Sparkles, Target, Users, X, Zap,
+  Menu, Search, ShieldCheck, Sparkles, Target, Users, X, Zap,
 } from "lucide-react";
 import { useI18n } from "../i18n";
 
@@ -16,7 +16,7 @@ const ICONS: Record<string, any> = {
   refresh: RefreshCw, send: Send, check: Check, x: X, play: Play, external: ArrowUpRight,
   copy: Copy, key: Key, inbox: Inbox, cpu: Cpu, brain: Brain, boxes: Boxes,
   clock: Clock, sparkles: Sparkles, checkCheck: CheckCheck, alert: AlertTriangle,
-  clipboard: ClipboardList, circle: Circle, search: Search,
+  clipboard: ClipboardList, circle: Circle, search: Search, menu: Menu,
 };
 
 export function Icon({ name, size = 15, className = "" }: { name: string; size?: number; className?: string }) {

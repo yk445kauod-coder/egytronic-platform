@@ -49,12 +49,13 @@ export default function Settings({ ctx }: { ctx: any }) {
 
       {tab === "code" && (
         <>
-          <div className="flex center gap mb">
-            <p className="muted" style={{ margin: 0 }}>{locale === "ar" ? "الشركة ككود: نفس الوكلاء والمهارات والموصّلات والمشغّلات، في مستند واحد قابل للحفظ في git." : "Company as code: the same agents, skills, connectors and triggers in one git-friendly document."}</p>
-            <div style={{ flex: 1 }} />
-            <button className="btn sm" onClick={() => setView("yaml")} disabled={view === "yaml"}>yaml</button>
-            <button className="btn sm" onClick={() => setView("json")} disabled={view === "json"}>json</button>
-            <button className="btn sm primary" onClick={() => copy(view === "yaml" ? config?.yaml : JSON.stringify(config?.json, null, 2))}>{t("copy")}</button>
+          <div className="code-head">
+            <p className="muted">{locale === "ar" ? "الشركة ككود: نفس الوكلاء والمهارات والموصّلات والمشغّلات، في مستند واحد قابل للحفظ في git." : "Company as code: the same agents, skills, connectors and triggers in one git-friendly document."}</p>
+            <div className="btn-row">
+              <button className="btn sm" onClick={() => setView("yaml")} disabled={view === "yaml"}>yaml</button>
+              <button className="btn sm" onClick={() => setView("json")} disabled={view === "json"}>json</button>
+              <button className="btn sm primary" onClick={() => copy(view === "yaml" ? config?.yaml : JSON.stringify(config?.json, null, 2))}>{t("copy")}</button>
+            </div>
           </div>
           {!config ? <Loading /> : <pre className="code">{view === "yaml" ? config.yaml : JSON.stringify(config.json, null, 2)}</pre>}
         </>

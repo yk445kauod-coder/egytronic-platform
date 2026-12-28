@@ -42,7 +42,7 @@ export default function Catalog(_props: { ctx?: any }) {
     <>
       <div className="hero" style={{ paddingTop: 0 }}>
         <div className="kicker">CATALOG — {templates.length} TEMPLATES / {products?.length ?? 0} PRODUCTS</div>
-        <h1 style={{ fontSize: 28 }}>{locale === "ar" ? <>قوالب حقيقية، <span className="orange">تُسلَّم كمنتجات</span>.</> : <>Real templates, <span className="orange">delivered as products</span>.</>}</h1>
+        <h1>{locale === "ar" ? <>قوالب حقيقية، <span className="orange">تُسلَّم كمنتجات</span>.</> : <>Real templates, <span className="orange">delivered as products</span>.</>}</h1>
         <p>{locale === "ar" ? "كل قالب موثّق من GitHub بترخيصه ونجومه. المسموح فقط (MIT/Apache/BSD) يتحول لمنتج قابل للبيع." : "Every template is verified from GitHub with its licence and stars. Only permissive licences become sellable products."}</p>
       </div>
 
@@ -51,15 +51,15 @@ export default function Catalog(_props: { ctx?: any }) {
         <div className={`tab ${tab === "products" ? "active" : ""}`} onClick={() => setTab("products")}>{t("products")} ({products?.length ?? 0})</div>
       </div>
 
-      <div className="flex center gap wrap mb">
-        <input placeholder={`${t("search")}…`} value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 300 }} />
+      <div className="toolbar">
+        <input placeholder={`${t("search")}…`} value={q} onChange={(e) => setQ(e.target.value)} />
         {tab === "templates" && (
           <>
-            <select value={category} onChange={(e) => setCategory(e.target.value)} style={{ maxWidth: 210 }}>
+            <select value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="all">{t("all")} — category</option>
               {categories.map((c) => <option key={c.category} value={c.category}>{c.category} ({c.n})</option>)}
             </select>
-            <select value={license} onChange={(e) => setLicense(e.target.value)} style={{ maxWidth: 190 }}>
+            <select value={license} onChange={(e) => setLicense(e.target.value)}>
               <option value="all">{t("all")} — licence</option>
               <option value="permissive">permissive</option>
               <option value="restricted">restricted</option>
@@ -67,8 +67,7 @@ export default function Catalog(_props: { ctx?: any }) {
             </select>
           </>
         )}
-        <div style={{ flex: 1 }} />
-        <span className="mono tiny dim">{tab === "templates" ? filtered.length : filteredProducts.length}</span>
+        <span className="toolbar-count mono tiny dim">{tab === "templates" ? filtered.length : filteredProducts.length}</span>
       </div>
 
       {tab === "templates" && (

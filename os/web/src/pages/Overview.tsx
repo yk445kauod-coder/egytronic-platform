@@ -82,7 +82,7 @@ export default function Overview({ ctx }: { ctx: any }) {
         </div>
       </Panel>
 
-      <div className="grid" style={{ gridTemplateColumns: "minmax(0,1.65fr) minmax(0,1fr)", marginBottom: 14 }}>
+      <div className="grid g-split" style={{ marginBottom: 14 }}>
         <Panel
           title={locale === "ar" ? "المهام الجارية" : "In-flight tasks"}
           padded={false}
@@ -143,7 +143,7 @@ export default function Overview({ ctx }: { ctx: any }) {
         </Panel>
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)" }}>
+      <div className="grid g3">
         <Panel title={locale === "ar" ? "آخر الجلسات" : "Recent sessions"} padded={false}>
           <div className="list">
             {activity.map((s: any) => (

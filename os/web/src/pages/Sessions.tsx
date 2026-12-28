@@ -26,7 +26,7 @@ export default function Sessions({ ctx }: { ctx: any }) {
     <>
       <div className="hero" style={{ paddingTop: 0 }}>
         <div className="kicker">SESSIONS — {sessions.length}</div>
-        <h1 style={{ fontSize: 28 }}>{locale === "ar" ? <>كل جلسة على <span className="orange">GitHub Actions</span>.</> : <>Every session runs on <span className="orange">GitHub Actions</span>.</>}</h1>
+        <h1>{locale === "ar" ? <>كل جلسة على <span className="orange">GitHub Actions</span>.</> : <>Every session runs on <span className="orange">GitHub Actions</span>.</>}</h1>
         <p>{locale === "ar" ? "كل جلسة لها وكيل، مهمة، موديل، وسجل. النتيجة تعود عبر callback وتُسجَّل في D1." : "Each session has an agent, a task, a model and a log. The result returns through a callback into D1."}</p>
       </div>
 
