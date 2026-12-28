@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
-"""Egytronic OS agent runner.
+"""Egytronic OS agent runtime.
 
-One GitHub Actions job = one agent session. The OS dispatch payload carries the
-agent prompt, its skills and the task, plus a per-session run token. The runner
-calls the OS for the completion and posts the result back, so no workspace key
-and no model key ever lives in this repository.
+A session is not a chat. The agent gets a tool protocol, calls tools that run
+server-side (write_file, read_file, list_files, http_get, sql, delegate, plan),
+and reports every step so the UI can stream it. Builder sessions ("webby") plan a
+file set, write it with parallel sub-agents, then face a review council.
 
-Standard library only. No Docker.
+Standard library only. No Docker, no repository secrets: the dispatch payload
+carries a per-session run token and the OS performs the model calls.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 OS_URL = (os.environ.get("OS_URL") or "https://egytronic-os.pages.dev").rstrip("/")
 LOG: list[str] = []
+MAX_STEPS = 10
+DEADLINE = time.time() + 16 * 60
 
 
 def log(line: str) -> None:
@@ -26,12 +31,11 @@ def log(line: str) -> None:
     print(f"[{stamp}] {line}", flush=True)
 
 
-def call(path: str, method: str, run_token: str, body: dict | None = None, timeout: int = 180) -> dict:
-    data = json.dumps(body).encode() if body is not None else None
+def _post(path: str, run_token: str, payload: dict, timeout: int = 180) -> dict:
     req = urllib.request.Request(
         f"{OS_URL}/api/{path}",
-        method=method,
-        data=data,
+        method="POST",
+        data=json.dumps(payload).encode(),
         headers={
             "content-type": "application/json",
             "x-run-token": run_token,
@@ -42,36 +46,292 @@ def call(path: str, method: str, run_token: str, body: dict | None = None, timeo
         return json.loads(res.read().decode() or "{}")
 
 
-def build_system(payload: dict) -> str:
-    skills = payload.get("skills") or []
-    skill_block = "\n\n".join(f"## {s.get('slug')}\n{s.get('body', '')}" for s in skills if isinstance(s, dict))
+class Session:
+    def __init__(self, payload: dict):
+        task = payload.get("task") if isinstance(payload.get("task"), dict) else {}
+        for key in ("title", "detail", "department", "role", "capability", "kind"):
+            if not payload.get(key) and task.get(key):
+                payload[key] = task[key]
+        self.payload = payload
+        self.id = payload.get("session_id") or ""
+        self.token = payload.get("run_token") or ""
+
+    def emit(self, kind: str, payload: dict, agent: str | None = None) -> None:
+        try:
+            _post("run/event", self.token, {"kind": kind, "payload": payload, "agent": agent})
+        except Exception as exc:  # noqa: BLE001
+            log(f"event failed ({kind}): {str(exc)[:120]}")
+
+    def status(self, text: str, agent: str | None = None) -> None:
+        self.emit("status", {"text": text}, agent)
+
+    def tool(self, name: str, args: dict) -> dict:
+        try:
+            return _post("run/tool", self.token, {"tool": name, "args": args})
+        except Exception as exc:  # noqa: BLE001
+            log(f"tool {name} transport error: {exc}")
+            return {"ok": False, "error": str(exc)[:300]}
+
+    def llm(self, system: str, messages: list[dict]) -> str:
+        res = _post("llm", self.token, {"system": system, "messages": messages}, timeout=240)
+        text = (res or {}).get("text") or ""
+        if res.get("provider"):
+            log(f"model {res.get('provider')}/{res.get('model')} · {len(text)} chars")
+        return text
+
+    def finish(self, status: str, summary: str) -> None:
+        try:
+            _post("run/finish", self.token, {"status": status, "summary": summary})
+        except Exception as exc:  # noqa: BLE001
+            log(f"finish failed: {exc}")
+
+    def review(self, reviews: list[dict]) -> dict:
+        try:
+            return _post("run/review", self.token, {"reviews": reviews})
+        except Exception as exc:  # noqa: BLE001
+            log(f"review failed: {exc}")
+            return {"ok": False}
+
+
+def extract_json(text: str) -> dict | None:
+    """Models wrap JSON in prose or fences. Take the first balanced object."""
+    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.S)
+    candidates = [fence.group(1)] if fence else []
+    depth, start = 0, None
+    for i, ch in enumerate(text):
+        if ch == "{":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif ch == "}" and depth:
+            depth -= 1
+            if depth == 0 and start is not None:
+                candidates.append(text[start : i + 1])
+    for raw in candidates:
+        try:
+            obj = json.loads(raw)
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
+TOOL_SPEC = """\
+الأدوات المتاحة (استدعِ أداة واحدة في كل رد):
+- write_file {path, content}   اكتب ملفاً كاملاً في مساحة العمل (HTML/CSS/JS/SQL/MD).
+- read_file {path}             اقرأ ملفاً كتبته.
+- list_files {}                اعرف ما كتبته حتى الآن.
+- http_get {url}               اجلب صفحة https (بحث/تحقق).
+- sql {sql}                    استعلام قراءة فقط على قاعدة بيانات الشركة.
+- delegate {agent, title, detail}   فوّض مهمة لوكيل آخر (يبدأ جلسة جديدة).
+- plan {tasks:[{agent,title,detail}]}  وزّع خطة على عدة وكلاء.
+- finish {summary}             أنهِ الجلسة بعد كتابة كل الملفات.
+
+قاعدة صارمة: لا تقل إنك أنجزت شيئاً لم تكتبه بأداة. كل تسليم = ملفات حقيقية.
+"""
+
+
+def build_system(s: Session) -> str:
+    p = s.payload
+    skills = p.get("skills") or []
+    skill_block = "\n\n".join(f"## {k.get('slug')}\n{k.get('body','')}" for k in skills if isinstance(k, dict))
     parts = [
-        payload.get("prompt") or "أنت وكيل تنفيذ في Egytronic.",
-        f"القسم: {payload.get('department') or '—'}\nالدور: {payload.get('role') or '—'}",
+        p.get("prompt") or "أنت وكيل تنفيذ في Egytronic — استوديو رقمي في القاهرة.",
+        f"القسم: {p.get('department') or '—'}\nالدور: {p.get('role') or '—'}",
         f"# مهاراتك\n{skill_block}" if skill_block else "",
-        "قواعد: اكتب بالعربية أولاً. لا تخترع أسعاراً أو أرقاماً أو شهادات عملاء. "
-        "أعد مخرَجاً عملياً جاهزاً للتسليم: ملخص في 3 أسطر، ثم المخرَج، ثم خطوات التحقق. "
-        "إذا كان التسليم يحتاج قراراً بشرياً (سعر، عقد، نشر للعميل) أضف سطراً أخيراً بالشكل: "
-        "APPROVAL: عنوان القرار | ملخص في سطر.",
+        "الهوية: برتقالي #FF6A00 على أسود #0b0b0b. عربي أولاً (RTL) وإنجليزي ثانياً. Alexandria للعناوين، Cairo للنص.",
+        "لا تخترع أسعاراً أو شهادات عملاء أو أرقاماً. إذا احتجت قراراً تجارياً اطلبه.",
+        TOOL_SPEC,
+        "أعد JSON فقط بالشكل: {\"thought\": \"سبب قصير\", \"tool\": \"اسم الأداة\", \"args\": {}}",
+        "أو عند الإنهاء: {\"thought\": \"...\", \"tool\": \"finish\", \"args\": {\"summary\": \"ملخص التسليم\"}}",
     ]
-    return "\n\n".join(p for p in parts if p)
+    return "\n\n".join(x for x in parts if x)
 
 
-def parse_approval(text: str) -> tuple[str, dict | None]:
-    approval = None
-    kept: list[str] = []
-    for line in text.splitlines():
-        if line.strip().upper().startswith("APPROVAL:"):
-            body = line.split(":", 1)[1].strip()
-            title, _, summary = body.partition("|")
-            approval = {
-                "title": (title.strip() or "موافقة على تسليم")[:200],
-                "summary": summary.strip()[:1000],
-                "risk": "medium",
-            }
-        else:
-            kept.append(line)
-    return "\n".join(kept).strip(), approval
+def task_prompt(s: Session) -> str:
+    p = s.payload
+    return f"""المهمة: {p.get('title') or '—'}
+التفاصيل: {p.get('detail') or '—'}
+المخرج المطلوب: {p.get('capability') or 'تسليم عملي'}
+
+ابدأ الآن. أول رد يجب أن يكون JSON فيه thought و tool."""
+
+
+def run_loop(s: Session) -> tuple[str, bool]:
+    system = build_system(s)
+    messages = [{"role": "user", "content": task_prompt(s)}]
+    written: list[str] = []
+    for step in range(1, MAX_STEPS + 1):
+        if time.time() > DEADLINE:
+            s.status("انتهى الوقت المتاح للجلسة — أُسلّم ما اكتمل.")
+            break
+        s.status(f"يفكّر… (خطوة {step})")
+        text = s.llm(system, messages)
+        if not text.strip():
+            messages.append({"role": "user", "content": "الرد كان فارغاً. أعد JSON صالحاً."})
+            continue
+        obj = extract_json(text)
+        if not obj:
+            s.emit("thinking", {"text": text[:600], "step": step})
+            messages.append({"role": "assistant", "content": text[:2000]})
+            messages.append({"role": "user", "content": "لم أستطع قراءة JSON. أعد كائن JSON واحداً فقط بدون أي نص خارجي."})
+            continue
+        thought = str(obj.get("thought") or "").strip()
+        if thought:
+            s.emit("thinking", {"text": thought[:800], "step": step})
+        tool = str(obj.get("tool") or "").strip()
+        args = obj.get("args") if isinstance(obj.get("args"), dict) else {}
+        if tool in ("finish", ""):
+            return str(args.get("summary") or thought or "تم"), True
+        shown = {k: (f"{len(str(v))} chars" if k == "content" else str(v)[:160]) for k, v in args.items()}
+        s.emit("action", {"tool": tool, "args": shown, "step": step})
+        result = s.tool(tool, args)
+        if tool == "write_file" and result.get("ok"):
+            written.append(str(args.get("path")))
+            s.emit("cursor", {"agent": s.payload.get("agent_slug"), "path": args.get("path")})
+        messages.append({"role": "assistant", "content": json.dumps(obj, ensure_ascii=False)[:1500]})
+        messages.append({"role": "user", "content": "نتيجة الأداة:\n" + json.dumps(result, ensure_ascii=False)[:6000]})
+    remaining = ", ".join(written) or "لا ملفات"
+    return f"انتهت الجلسة بعد {MAX_STEPS} خطوة. الملفات: {remaining}", bool(written)
+
+
+BUILDERS = [
+    ("structure", "index.html", "بنية الصفحة الكاملة: هيدر، هيرو، أقسام، فوتر. HTML5 سليم، RTL، بدون مكتبات."),
+    ("styles", "styles.css", "نظام تصميم كامل: متغيرات CSS، تخطيط Grid، responsive، حركة خفيفة."),
+    ("behavior", "app.js", "تفاعل خفيف بدون مكتبات: قائمة الموبايل، تبديل الوضع، تحقق من الفورم."),
+    ("data", "content.json", "محتوى الموقع كـ JSON: العناوين، الأقسام، الخدمات، الأسئلة الشائعة."),
+]
+
+CAPABILITY_BRIEF = {
+    "website": "موقع تسويقي كامل (landing) جاهز للنشر.",
+    "store": "متجر إلكتروني: كتالوج، سلة، دفع تجريبي، صفحة منتج.",
+    "admin": "لوحة إدارة: KPIs، جدول، فلاتر، تفاصيل صف.",
+    "pos": "نظام كاشير: شاشة بيع، أصناف، إجمالي، إيصال.",
+    "crm": "واجهة CRM: خط أنابيب، بطاقات عملاء، نشاط.",
+    "mobile": "واجهة تطبيق موبايل (PWA): شاشات، تبويبات، سلة/قائمة.",
+    "portfolio": "معرض أعمال: شبكة مشاريع، حالة، تواصل.",
+}
+
+SCAFFOLD = """<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title><link rel="stylesheet" href="styles.css"></head>
+<body><header class="nav"><b>{title}</b><nav><a href="#services">الخدمات</a><a href="#contact">تواصل</a></nav></header>
+<main><section class="hero"><h1>{title}</h1><p>{brief}</p><a class="cta" href="#contact">ابدأ الآن</a></section>
+<section id="services" class="grid"><article class="card"><h3>خدمة</h3><p>وصف مختصر.</p></article></section></main>
+<footer id="contact"><p>Egytronic · القاهرة</p></footer><script src="app.js"></script></body></html>"""
+
+SCAFFOLD_CSS = """:root{--bg:#0b0b0b;--surface:#141414;--line:#2c2c2c;--ink:#f5f5f5;--muted:#9a9a9a;--accent:#FF6A00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;line-height:1.7}
+.nav{display:flex;justify-content:space-between;padding:18px 24px;border-bottom:1px solid var(--line)}
+.nav a{color:var(--muted);margin-inline-start:16px;text-decoration:none}
+.hero{padding:96px 24px;max-width:900px}h1{font-size:clamp(28px,6vw,56px);margin:0 0 16px}
+.cta{display:inline-block;background:var(--accent);color:#000;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:600}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));padding:24px;max-width:1100px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
+footer{padding:32px 24px;border-top:1px solid var(--line);color:var(--muted)}"""
+
+
+def run_builder(s: Session) -> tuple[str, bool]:
+    """Plan a file set, write it with parallel sub-agents, then review it."""
+    p = s.payload
+    capability = str(p.get("capability") or "website")
+    brief = f"{p.get('title')}\n{p.get('detail') or ''}".strip()
+    title = (p.get("title") or "Egytronic")[:60]
+    s.status("يخطّط هيكل الموقع…")
+    s.emit("plan_start", {"capability": capability})
+
+    system = (
+        "أنت Webby — وكيل بناء مواقع في Egytronic. تبني ملفات حقيقية، لا تصف. "
+        "الهوية: #FF6A00 على #0b0b0b، RTL، خطوط Alexandria/Cairo، بدون مكتبات خارجية. "
+        "لا تخترع أرقاماً أو شهادات. اكتب كوداً إنتاجياً نظيفاً."
+    )
+    jobs = [{"role": r, "path": path, "agent": f"webby-{r}", "instruction": ins} for r, path, ins in BUILDERS]
+    others = ", ".join(j["path"] for j in jobs)
+
+    def write_one(job: dict) -> dict:
+        agent = job["agent"]
+        if time.time() > DEADLINE:
+            return {"path": job["path"], "ok": False, "error": "deadline"}
+        s.status(f"{agent} يكتب {job['path']}…", agent)
+        prompt = (
+            f"المشروع: {title}\nالوصف: {brief}\nنوع المنتج: {CAPABILITY_BRIEF.get(capability, capability)}\n"
+            f"ملفك: {job['path']} — {job['instruction']}\n"
+            f"ملفات المشروع الأخرى: {others}.\n"
+            "اكتب محتوى الملف كاملاً وجاهزاً. أعد JSON: {\"content\": \"...\"} فقط."
+            + (" يجب أن يكون HTML5 كاملاً يربط styles.css و app.js." if job["path"].endswith(".html") else "")
+        )
+        try:
+            raw = s.llm(system, [{"role": "user", "content": prompt}])
+        except Exception as exc:  # noqa: BLE001
+            return {"path": job["path"], "ok": False, "error": str(exc)[:200]}
+        obj = extract_json(raw) or {}
+        content = str(obj.get("content") or obj.get("file") or "").strip()
+        if not content and "<" in raw:
+            content = raw.strip()
+        if not content:
+            return {"path": job["path"], "ok": False, "error": "empty"}
+        res = s.tool("write_file", {"path": job["path"], "content": content, "author": agent})
+        s.emit("cursor", {"agent": agent, "path": job["path"], "bytes": len(content)})
+        return {"path": job["path"], "ok": bool(res.get("ok")), "bytes": len(content), "error": res.get("error")}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(write_one, jobs))
+    written = [r["path"] for r in results if r["ok"]]
+    log(f"wrote {written}")
+
+    if "index.html" not in written:
+        s.tool("write_file", {"path": "index.html", "content": SCAFFOLD.format(title=title, brief=brief[:200]), "author": "webby-scaffold"})
+        written.append("index.html")
+    if "styles.css" not in written:
+        s.tool("write_file", {"path": "styles.css", "content": SCAFFOLD_CSS, "author": "webby-scaffold"})
+        written.append("styles.css")
+
+    files = s.tool("list_files", {}).get("result", {}).get("files", [])
+    s.emit("files", {"files": files})
+    s.tool("write_file", {
+        "path": "README.md",
+        "content": f"# {title}\n\n{brief}\n\n## الملفات\n" + "\n".join(f"- {f['path']} ({f['bytes']} bytes)" for f in files) + "\n",
+        "author": "webby",
+    })
+    review_artifacts(s)
+    return f"بُني {len(files)} ملفاً: " + ", ".join(f["path"] for f in files), True
+
+
+def review_artifacts(s: Session) -> None:
+    """The council of truth: three independent lenses, one verdict each."""
+    index = s.tool("read_file", {"path": "index.html"}).get("result", {}).get("content", "")
+    css = s.tool("read_file", {"path": "styles.css"}).get("result", {}).get("content", "")
+    if not index:
+        return
+    lenses = [
+        ("quality", "هل الصفحة كاملة وقابلة للنشر؟ هل النصوص حقيقية ومنطقية؟ هل توجد أقسام ناقصة؟"),
+        ("brand", "هل الالتزام بالهوية (#FF6A00/#0b0b0b، RTL، عربية سليمة، تدرّج بصري) صحيح؟"),
+        ("engineering", "هل الكود سليم؟ روابط الملفات صحيحة؟ لا مكتبات خارجية؟ accessibility أساسية؟"),
+    ]
+    snippet = f"index.html:\n{index[:6000]}\n\nstyles.css:\n{css[:3000]}"
+
+    def one(lens: tuple[str, str]) -> dict:
+        name, question = lens
+        s.status(f"المجلس يراجع ({name})…", f"council-{name}")
+        text = s.llm(
+            "أنت عضو في مجلس الحقيقة. تراجع تسليماً حقيقياً وتصدر حكماً صارماً بلا مجاملة.",
+            [{"role": "user", "content": question + "\n\n" + snippet + "\n\nأعد JSON: {\"verdict\":\"pass|changes\",\"score\":0-100,\"notes\":\"ملاحظات محددة\"}"}],
+        )
+        obj = extract_json(text) or {}
+        verdict = "pass" if str(obj.get("verdict", "")).lower().startswith("pass") else "changes"
+        try:
+            score = int(obj.get("score") or 0)
+        except (TypeError, ValueError):
+            score = 0
+        return {"lens": name, "reviewer": f"council-{name}", "verdict": verdict, "score": score, "notes": str(obj.get("notes") or "")[:2000]}
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        reviews = list(pool.map(one, lenses))
+    s.review(reviews)
+    for r in reviews:
+        s.emit("review_one", r, r["reviewer"])
 
 
 def main() -> int:
@@ -81,88 +341,28 @@ def main() -> int:
             payload = json.loads(os.environ["PAYLOAD"])
         except json.JSONDecodeError:
             log("PAYLOAD was not valid JSON")
-
     for key, env in (("session_id", "SESSION_ID"), ("task_id", "TASK_ID"), ("agent_slug", "AGENT_SLUG")):
         if not payload.get(key) and os.environ.get(env):
             payload[key] = os.environ[env]
 
-    session_id = payload.get("session_id")
-    run_token = payload.get("run_token")
-    if not session_id or not run_token:
+    s = Session(payload)
+    if not s.id or not s.token:
         log("payload is missing session_id or run_token")
         return 1
 
-    log(f"session {session_id} · task {payload.get('task_id')} · agent {payload.get('agent_slug')}")
-    log(f"skills: {', '.join(s.get('slug', '?') for s in (payload.get('skills') or [])) or 'none'}")
+    log(f"session {s.id} · agent {payload.get('agent_slug')} · capability {payload.get('capability')}")
+    s.emit("start", {"agent": payload.get("agent_slug"), "task": payload.get("title"), "capability": payload.get("capability")})
 
-    system = build_system(payload)
-    user = f"""المهمة: {payload.get('title') or '—'}
-التفاصيل: {payload.get('detail') or '—'}
-
-نفّذ المهمة الآن وأعد:
-1) ملخصاً في 3 أسطر.
-2) المخرَج العملي (قائمة أو مستند قصير).
-3) خطوات التحقق (Definition of Done)."""
-
-    started = time.time()
+    is_builder = payload.get("agent_slug") == "webby" or payload.get("kind") == "builder"
     try:
-        result = call("llm", "POST", run_token, {
-            "system": system,
-            "messages": [{"role": "user", "content": user}],
-        })
-        text = result.get("text") or ""
-        provider = f"{result.get('provider')}/{result.get('model')}"
-        log(f"model ok {provider} in {round(time.time() - started, 1)}s")
+        summary, ok = run_builder(s) if is_builder else run_loop(s)
     except Exception as exc:  # noqa: BLE001
-        log(f"model failed {str(exc)[:300]}")
-        try:
-            call("callback", "POST", run_token, {
-                "session_id": session_id,
-                "status": "failed",
-                "result": "فشل تشغيل الموديلات المجانية.",
-                "log": "\n".join(LOG),
-                "agent": payload.get("agent_slug"),
-            })
-        except Exception as cb:  # noqa: BLE001
-            log(f"callback failed: {cb}")
+        log(f"fatal: {exc}")
+        s.finish("failed", f"فشل التشغيل: {str(exc)[:300]}")
         return 1
 
-    if not text.strip():
-        log("empty completion")
-        text = "(empty completion)"
-
-    result_text, approval = parse_approval(text)
-    tokens = (len(system) + len(user) + len(text)) // 4
-
-    memory = [{
-        "path": f"memory/sessions/{session_id}.md",
-        "title": (payload.get("title") or "session")[:120],
-        "content": (
-            f"# {payload.get('title') or 'Session'}\n\n"
-            f"- agent: {payload.get('agent_slug')}\n- provider: {provider}\n- task: {payload.get('task_id')}\n"
-            f"- at: {time.strftime('%Y-%m-%d %H:%M')} UTC\n\n## Result\n{result_text[:4000]}\n"
-        ),
-        "tags": ["session", payload.get("agent_slug") or "agent"],
-    }]
-
-    try:
-        call("callback", "POST", run_token, {
-            "session_id": session_id,
-            "status": "completed",
-            "result": result_text[:19000],
-            "log": "\n".join(LOG)[-19000:],
-            "tokens": tokens,
-            "model": provider,
-            "provider": provider,
-            "agent": payload.get("agent_slug"),
-            "memory": memory,
-            "approval": approval,
-        })
-    except Exception as exc:  # noqa: BLE001
-        log(f"callback failed: {exc}")
-        return 1
-
-    print("\n--- RESULT ---\n" + result_text[:3000], flush=True)
+    s.finish("completed" if ok else "failed", summary[:4000])
+    log("done")
     return 0
 
 
