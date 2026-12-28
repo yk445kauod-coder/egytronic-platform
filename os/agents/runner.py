@@ -329,9 +329,12 @@ def run_builder(s: Session) -> tuple[str, bool]:
     log(f"wrote {written}")
 
     if "index.html" not in written:
-        s.tool("write_file", {"path": "index.html", "content": SCAFFOLD.format(title=title, brief=brief[:200]), "author": "webby-scaffold"})
+        scaffold = SCAFFOLD.format(title=title, brief=brief[:200])
+        s.files["index.html"] = scaffold
+        s.tool("write_file", {"path": "index.html", "content": scaffold, "author": "webby-scaffold"})
         written.append("index.html")
     if "styles.css" not in written:
+        s.files["styles.css"] = SCAFFOLD_CSS
         s.tool("write_file", {"path": "styles.css", "content": SCAFFOLD_CSS, "author": "webby-scaffold"})
         written.append("styles.css")
 
@@ -383,6 +386,24 @@ def verify_and_repair(s: Session, system: str, title: str, brief: str, capabilit
         s.files[path] = fixed
         s.tool("write_file", {"path": path, "content": fixed, "author": agent})
         s.emit("cursor", {"agent": agent, "path": path, "bytes": len(fixed)})
+
+    # Dead image refs are cheaper to fix here than to ask a model twice.
+    placeholder = (
+        "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'>"
+        "<rect width='600' height='600' fill='%23161616'/><text x='50%' y='52%' fill='%23FF6A00' "
+        "font-size='28' text-anchor='middle' font-family='sans-serif'>Egytronic</text></svg>"
+    )
+    for path, body in list(s.files.items()):
+        if not path.endswith(".html"):
+            continue
+        dead = re.findall(r'(?:src|href)="([^"]+\.(?:jpe?g|png|webp|gif|svg))"', body)
+        fixed = body
+        for ref in set(dead):
+            if ref.lstrip("./") not in s.files and not ref.startswith(("http", "data:")):
+                fixed = fixed.replace(f'"{ref}"', f'"{placeholder}"')
+        if fixed != body:
+            s.files[path] = fixed
+            s.tool("write_file", {"path": path, "content": fixed, "author": "webby-fix-media"})
 
     after = sandbox.verify(s.files)
     s.emit("verify_final", {"issues": after, "fixed": len(issues) - len(after)})
