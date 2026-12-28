@@ -54,7 +54,7 @@ export async function postMessage({ request, env, params }: Ctx) {
       const { createTask } = await import('./work');
       const created = await createTask(env, {
         title: `رد على #${channel?.slug}: ${text.slice(0, 80)}`,
-        detail: `رسالة العميل في قناة #${channel?.slug}:\n\n${text}\n\nاكتب الرد المناسب وسلّمه.`,
+        detail: `رسالة العميل في قناة #${channel?.slug}:\n\n${text}\n\nاكتب الرد المناسب وسلّمه.\n\n[channel:${channel?.id}]`,
         department: null,
         agent_id: agent.id,
         created_by: 'channel',

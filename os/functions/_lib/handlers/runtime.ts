@@ -194,7 +194,24 @@ export async function runFinish({ request, env, runSession }: Ctx) {
   if (session.task_id) {
     await run(env, 'UPDATE os_tasks SET status=?, updated_at=? WHERE id=?', status === 'completed' ? 'review' : 'blocked', now(), session.task_id);
   }
-  await emit(env, session.id, 'done', { status, summary: str(b.summary, 4000) });
+  const summary = str(b.summary, 4000);
+  await emit(env, session.id, 'done', { status, summary });
+
+  // A session started from a channel replies in that channel, so the
+  // conversation closes where the human opened it.
+  const marker = String(session.detail || '').match(/\[channel:(chn_[a-z0-9]+)\]/);
+  if (marker && status === 'completed') {
+    const channelId = marker[1];
+    const body = summary || 'تم التنفيذ.';
+    await run(
+      env,
+      'INSERT INTO os_channel_posts (id, channel_id, author_type, author, body, meta, created_at) VALUES (?,?,?,?,?,?,?)',
+      id('post'), channelId, 'agent', session.agent_slug || 'agent', body.slice(0, 8000),
+      JSON.stringify({ session_id: session.id, task_id: session.task_id }), now(),
+    );
+    await emit(env, session.id, 'posted', { channel_id: channelId });
+  }
+
   return json({ ok: true });
 }
 
