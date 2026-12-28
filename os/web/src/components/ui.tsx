@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity, AlertTriangle, ArrowUpRight, BookOpen, Boxes, Brain, Check, CheckCheck, Circle,
@@ -134,7 +135,7 @@ export function Modal({ title, onClose, children, footer }: { title: string; onC
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-  return (
+  return createPortal(
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div className="modal" role="dialog" aria-label={title} initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}>
         <div className="modal-head">
@@ -145,12 +146,13 @@ export function Modal({ title, onClose, children, footer }: { title: string; onC
         <div className="modal-body">{children}</div>
         {footer && <div className="foot">{footer}</div>}
       </motion.div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
 export function Drawer({ title, onClose, children, footer }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
-  return (
+  return createPortal(
     <>
       <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()} />
       <aside className="drawer">
@@ -162,7 +164,8 @@ export function Drawer({ title, onClose, children, footer }: { title: ReactNode;
         <div className="modal-body" style={{ flex: 1 }}>{children}</div>
         {footer && <div className="foot">{footer}</div>}
       </aside>
-    </>
+    </>,
+    document.body,
   );
 }
 
