@@ -352,6 +352,13 @@ def run_builder(s: Session) -> tuple[str, bool]:
 
 def verify_and_repair(s: Session, system: str, title: str, brief: str, capability: str) -> None:
     """A deterministic gate before the council: catch what a browser would."""
+    for path, body in list(s.files.items()):
+        if path.endswith(".html"):
+            fixed = sandbox.normalize_html(body, title=title, desc=brief[:150])
+            if fixed != body:
+                s.files[path] = fixed
+                s.tool("write_file", {"path": path, "content": fixed, "author": "webby-normalize"})
+
     issues = sandbox.verify(s.files)
     s.emit("verify", {"issues": issues, "checked": len(s.files)})
     if not issues:

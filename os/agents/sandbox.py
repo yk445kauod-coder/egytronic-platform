@@ -164,3 +164,41 @@ def verify(files: dict) -> list[dict]:
         if "<button" in low and "aria-label" not in low:
             add(path, "أزرار بلا aria-label")
     return issues
+
+
+# ── mechanical HTML normalisation ───────────────────────────────────────────
+def normalize_html(body: str, title: str = "Egytronic", desc: str = "") -> str:
+    """Doctype/lang/dir/meta are mechanical — fix them without asking a model."""
+    html = body.strip()
+    if not html.lower().startswith("<!doctype"):
+        html = "<!doctype html>\n" + html
+    m = re.search(r"<html([^>]*)>", html, re.I)
+    if m:
+        attrs = m.group(1)
+        new = attrs
+        if 'lang=' not in new.lower():
+            new += ' lang="ar"'
+        if 'dir=' not in new.lower():
+            new += ' dir="rtl"'
+        html = html[: m.start()] + f"<html{new}>" + html[m.end():]
+    else:
+        html = html.replace("<!doctype html>", '<!doctype html>\n<html lang="ar" dir="rtl">', 1)
+
+    head_close = html.lower().find("</head>")
+    inject = []
+    low = html.lower()
+    if 'name="viewport"' not in low:
+        inject.append('<meta name="viewport" content="width=device-width, initial-scale=1">')
+    if 'name="description"' not in low:
+        inject.append(f'<meta name="description" content="{desc or title}">')
+    if "og:title" not in low:
+        inject.append(f'<meta property="og:title" content="{title}">')
+        inject.append(f'<meta property="og:description" content="{desc or title}">')
+        inject.append('<meta property="og:type" content="website">')
+    if inject:
+        block = "\n".join(inject)
+        if head_close > 0:
+            html = html[:head_close] + block + "\n" + html[head_close:]
+        else:
+            html = html.replace("</html>", block + "\n</html>")
+    return html
