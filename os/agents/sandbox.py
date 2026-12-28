@@ -17,6 +17,7 @@ import tempfile
 
 MAX_OUT = 12_000
 TIMEOUT = 180
+MAX_TIMEOUT = 600
 
 DENY = [
     r"\bsudo\b", r"\brm\s+-rf\s+/(?!\s*$)", r"curl[^|]*\|\s*(ba)?sh", r"wget[^|]*\|\s*(ba)?sh",
@@ -30,10 +31,33 @@ def _root(session_id: str) -> str:
     return path
 
 
+def _home() -> str:
+    path = os.path.join(tempfile.gettempdir(), "os-home")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
 def _env() -> dict:
-    keep = {"PATH", "LANG", "LC_ALL", "TZ", "NODE_OPTIONS"}
+    keep = {"PATH", "LANG", "LC_ALL", "TZ", "NODE_OPTIONS", "GH_TOKEN", "GITHUB_TOKEN",
+            "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "PIP_CACHE_DIR", "npm_config_cache"}
     env = {k: v for k, v in os.environ.items() if k in keep}
-    env.update({"npm_config_fund": "false", "npm_config_audit": "false", "CI": "1", "TMPDIR": tempfile.gettempdir()})
+    home = _home()
+    bins = [os.path.join(home, ".local", "bin"), os.path.join(home, ".npm-global", "bin")]
+    env.update({
+        "HOME": home,
+        "PATH": ":".join(bins + [env.get("PATH", "/usr/local/bin:/usr/bin:/bin")]),
+        "npm_config_prefix": os.path.join(home, ".npm-global"),
+        "npm_config_fund": "false",
+        "npm_config_audit": "false",
+        "npm_config_update_notifier": "false",
+        "PIP_NO_INPUT": "1",
+        "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+        "PIP_ROOT_USER_ACTION": "ignore",
+        "GIT_TERMINAL_PROMPT": "0",
+        "GH_NO_UPDATE_NOTIFIER": "1",
+        "CI": "1",
+        "TMPDIR": tempfile.gettempdir(),
+    })
     return env
 
 
@@ -63,7 +87,7 @@ def run_shell(session, args: dict) -> dict:
     try:
         proc = subprocess.run(
             cmd, shell=True, cwd=cwd, env=_env(), capture_output=True, text=True,
-            timeout=int(args.get("timeout") or TIMEOUT),
+            timeout=min(int(args.get("timeout") or TIMEOUT), MAX_TIMEOUT),
         )
         out = _clean((proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else ""))
         ok = proc.returncode == 0
@@ -202,3 +226,70 @@ def normalize_html(body: str, title: str = "Egytronic", desc: str = "") -> str:
         else:
             html = html.replace("</html>", block + "\n</html>")
     return html
+
+
+# ── toolchain ───────────────────────────────────────────────────────────────
+def _run(session, label: str, cmd: str, timeout: int = 420) -> dict:
+    session.emit("shell", {"cmd": cmd[:400], "cwd": "."})
+    proc = subprocess.run(
+        cmd, shell=True, cwd=_root(session.id), env=_env(), capture_output=True, text=True, timeout=timeout
+    )
+    out = _clean((proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else ""))
+    ok = proc.returncode == 0
+    session.emit("shell_out", {"code": proc.returncode, "ok": ok, "out": out[-1500:]})
+    return {"ok": ok, "code": proc.returncode, "output": out}
+
+
+def pip_install(session, args: dict) -> dict:
+    pkgs = args.get("packages") or args.get("package") or ""
+    if isinstance(pkgs, list):
+        pkgs = " ".join(str(p) for p in pkgs)
+    items = [p for p in re.split(r"[\s,]+", str(pkgs).strip()) if p]
+    if not items:
+        return {"ok": False, "error": "packages required"}
+    return _run(session, "pip", f"python3 -m pip install --user --quiet {' '.join(items)}")
+
+
+def npm_install(session, args: dict) -> dict:
+    pkgs = args.get("packages") or args.get("package") or ""
+    if isinstance(pkgs, list):
+        pkgs = " ".join(str(p) for p in pkgs)
+    flags = "--save-dev" if args.get("dev") else ""
+    if str(pkgs).strip():
+        return _run(session, "npm", f"npm install --no-fund --no-audit {flags} {pkgs}")
+    return _run(session, "npm", "npm install --no-fund --no-audit")
+
+
+def npm_run(session, args: dict) -> dict:
+    script = str(args.get("script") or "build").strip()
+    if not re.fullmatch(r"[\w:.-]+", script):
+        return {"ok": False, "error": "invalid script name"}
+    return _run(session, "npm", f"npm run {script}")
+
+
+def gh(session, args: dict) -> dict:
+    """GitHub CLI, scoped to what an executing agent should be allowed to do."""
+    if not os.environ.get("GH_TOKEN") and not os.environ.get("GITHUB_TOKEN"):
+        return {"ok": False, "error": "no GitHub token on this runner"}
+    argv = args.get("args")
+    if isinstance(argv, list):
+        cmd = " ".join(f"'{a}'" if " " in str(a) else str(a) for a in argv)
+    else:
+        cmd = str(argv or "").strip()
+    if not cmd:
+        return {"ok": False, "error": "args required"}
+    first = cmd.split()[0]
+    allowed = {"pr", "issue", "run", "workflow", "repo", "api", "release", "search", "label", "auth"}
+    if first not in allowed:
+        return {"ok": False, "error": f"gh {first} is not allowed; allowed: {sorted(allowed)}"}
+    if re.search(r"\b(auth token|--show-token)\b", cmd):
+        return {"ok": False, "error": "refusing to print credentials"}
+    return _run(session, "gh", f"gh {cmd}", timeout=180)
+
+
+def which(session, args: dict) -> dict:
+    name = str(args.get("name") or "").strip()
+    if not re.fullmatch(r"[\w.+-]+", name):
+        return {"ok": False, "error": "invalid name"}
+    res = _run(session, "which", f"command -v {name} && {name} --version 2>&1 | head -1", timeout=60)
+    return res

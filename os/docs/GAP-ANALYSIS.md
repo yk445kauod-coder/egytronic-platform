@@ -69,3 +69,18 @@
 | E2B / Daytona | sandboxes سحابية | جزئي/مدفوع | مرفوض (كارت) |
 
 **الخلاصة:** عندنا "VM" بالفعل (الـrunner). الناقص هو **تنفيذ كود غير موثوق بلا VM** — وده Pyodide أو Landlock، مش Docker بديل.
+
+## 6) ما تغيّر في هذه الجولة
+
+| البند | قبل | بعد |
+|---|---|---|
+| تيرمينال الوكيل | `run_shell` فقط | `run_shell` (600s) + `pip_install` + `npm_install` + `npm_run` + `gh` + `which`، مع `$HOME` قابل للكتابة وpip/npm caches |
+| GitHub CLI | غير متاح للوكيل | `gh pr/issue/run/workflow/repo/api/release/search` بمفتاح محدود على الـrunner |
+| powerup | binary v0.4.0 (أقدم من الكتالوج) | **أُلغي الـbinary**؛ الكتالوج نفسه صار 77 مهارة (`pw-*`) في D1 + توزيع على الأقسام |
+| company-as-code | أجزاء متفرقة | `company.toml` + `scripts/apply_company.py --plan/--apply` |
+| metaverse / مكتب | orbs + swarm فقط | صفحة `/office`: 10 أقسام، 20 مكتب، من يعمل الآن، آخر الحركة |
+| Cron/Triggers | موجود | كما هو (لا تغيير مطلوب) |
+
+**قرار powerup:** النسخة المنشورة 0.4.0 ترفض حقول الكتالوج (0.18.0) وقراءتها مسطّحة فقط.
+الأسوأ من غياب الأداة هو أداة قديمة تُعطي نتائج خاطئة؛ لذلك سُحبت، وبقي المحتوى — وهو
+القيمة الحقيقية — كمهارات.

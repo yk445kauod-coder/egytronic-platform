@@ -45,6 +45,11 @@ jobs:
           SESSION_ID: ${{ github.event.inputs.session_id }}
           TASK_ID: ${{ github.event.inputs.task_id }}
           AGENT_SLUG: ${{ github.event.inputs.agent_slug }}
+          GH_TOKEN: ${{ secrets.GITHUB_OS_TOKEN || github.token }}
+          GIT_AUTHOR_NAME: egytronic-agent
+          GIT_AUTHOR_EMAIL: agents@egytronic.dev
+          PIP_CACHE_DIR: /tmp/pip-cache
+          npm_config_cache: /tmp/npm-cache
         run: python3 os/agents/runner.py
 
       - name: Summary

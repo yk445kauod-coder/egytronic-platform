@@ -5,6 +5,7 @@ import { api, ApiError, clearKey, getKey, setKey } from "./api";
 import { useI18n } from "./i18n";
 import { Icon, Kbd, ToastProvider, useToast } from "./components/ui";
 import Overview from "./pages/Overview";
+import Office from "./pages/Office";
 import Chat from "./pages/Chat";
 import Agents from "./pages/Agents";
 import Kanban from "./pages/Kanban";
@@ -29,7 +30,7 @@ export type OsState = any;
 
 const NAV: { group: string; items: [string, string, string][] }[] = [
   { group: "nav.command", items: [["/", "overview", "overview"], ["/chat", "chat", "chat"], ["/crm", "crm", "crm"], ["/site", "site", "site"]] },
-  { group: "nav.work", items: [["/webby", "webby", "webby"], ["/agents", "agents", "agents"], ["/tasks", "kanban", "kanban"], ["/sessions", "sessions", "sessions"], ["/swarms", "swarms", "swarms"], ["/channels", "channels", "channels"]] },
+  { group: "nav.work", items: [["/office", "office", "office"], ["/webby", "webby", "webby"], ["/agents", "agents", "agents"], ["/tasks", "kanban", "kanban"], ["/sessions", "sessions", "sessions"], ["/swarms", "swarms", "swarms"], ["/channels", "channels", "channels"]] },
   { group: "nav.govern", items: [["/outcomes", "outcomes", "outcomes"], ["/approvals", "approvals", "approvals"], ["/audit", "audit", "audit"]] },
   { group: "nav.library", items: [["/skills", "skills", "skills"], ["/connectors", "connectors", "connectors"], ["/triggers", "triggers", "triggers"], ["/catalog", "catalog", "catalog"], ["/docs", "docs", "docs"]] },
   { group: "nav.system", items: [["/integrations", "integrations", "integrations"], ["/settings", "settings", "settings"]] },
@@ -40,7 +41,7 @@ const TITLES: Record<string, string> = {
   "/swarms": "swarms", "/outcomes": "outcomes", "/approvals": "approvals", "/audit": "audit",
   "/skills": "skills", "/connectors": "connectors", "/triggers": "triggers", "/catalog": "catalog",
   "/site": "site", "/settings": "settings", "/webby": "webby", "/channels": "channels",
-  "/crm": "crm", "/docs": "docs", "/integrations": "integrations",
+  "/office": "office", "/crm": "crm", "/docs": "docs", "/integrations": "integrations",
 };
 
 const ease = [0.2, 0, 0, 1] as const;
@@ -347,6 +348,7 @@ function App() {
         <Route path="/skills" element={<Skills ctx={ctx} />} />
         <Route path="/connectors" element={<Connectors ctx={ctx} />} />
         <Route path="/triggers" element={<Triggers ctx={ctx} />} />
+        <Route path="/office" element={<Office ctx={ctx} />} />
         <Route path="/swarms" element={<Swarms ctx={ctx} />} />
         <Route path="/catalog" element={<Catalog ctx={ctx} />} />
         <Route path="/site" element={<Site />} />

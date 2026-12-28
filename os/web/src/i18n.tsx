@@ -5,6 +5,7 @@ export type Locale = "ar" | "en";
 type Dict = Record<string, string>;
 
 const ar: Dict = {
+  office: "المكتب",
   "brand.sub": "نظام تشغيل الشركة",
   "nav.command": "القيادة",
   "nav.work": "التنفيذ",
@@ -146,6 +147,7 @@ const ar: Dict = {
 };
 
 const en: Dict = {
+  office: "Office",
   "brand.sub": "company operating system",
   "nav.command": "Command",
   "nav.work": "Execution",

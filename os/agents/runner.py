@@ -95,6 +95,8 @@ class Session:
     def tool(self, name: str, args: dict) -> dict:
         if name in ("run_shell", "git_clone"):
             return self.local(name, args)
+        if name in ("pip_install", "npm_install", "npm_run", "gh", "which"):
+            return getattr(sandbox, name)(self, args)
         if name.startswith("mcp__"):
             pool = self.pool()
             if not pool:
@@ -162,7 +164,12 @@ TOOL_SPEC = """\
 - sql {sql}                    استعلام قراءة فقط على قاعدة بيانات الشركة.
 - delegate {agent, title, detail}   فوّض مهمة لوكيل آخر (يبدأ جلسة جديدة).
 - plan {tasks:[{agent,title,detail}]}  وزّع خطة على عدة وكلاء.
-- run_shell {cmd, cwd?}        نفّذ أمراً في مساحة العمل (npm install, npm run build, ls, python…).
+- run_shell {cmd, cwd?, timeout?}  نفّذ أي أمر (حتى 600s): ls, python, node, build.
+- pip_install {packages}       ثبّت حزم Python (pandas, requests, pillow…).
+- npm_install {packages?, dev?} ثبّت حزم Node (بلا وسائط = npm install للمشروع).
+- npm_run {script}             شغّل سكربت package.json (build, test, dev).
+- gh {args}                    GitHub CLI: pr/issue/run/workflow/repo/api/release/search (المتوكن من الـrunner).
+- which {name}                 هل الأداة موجودة وما نسختها.
 - git_clone {repo, dest?}      استنسخ مستودعاً عاماً (owner/name) لتخصيصه.
 - mcp__<server>__<tool>       أدوات MCP (ملفات، جلب صفحات، ذاكرة) — تظهر قائمة بأسمائها أدناه إن كانت مفعّلة.
 - finish {summary}             أنهِ الجلسة بعد كتابة كل الملفات.
