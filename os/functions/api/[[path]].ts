@@ -7,6 +7,11 @@ import * as work from '../_lib/handlers/work';
 import * as chat from '../_lib/handlers/chat';
 import * as catalog from '../_lib/handlers/catalog';
 import * as site from '../_lib/handlers/site';
+import * as runtime from '../_lib/handlers/runtime';
+import * as vault from '../_lib/handlers/vault';
+import * as crm from '../_lib/handlers/crm';
+import * as docs from '../_lib/handlers/docs';
+import * as channels from '../_lib/handlers/channels';
 
 type Ctx = { request: Request; env: Env; params: Record<string, string>; url: URL };
 type Handler = (ctx: Ctx) => Promise<Response>;
@@ -65,17 +70,60 @@ const routes: [string, string, Handler][] = [
   ['POST', 'llm', chat.llm],
   ['GET', 'messages', chat.messages],
   ['POST', 'callback', chat.callback],
+
+  // ── execution layer (run token) ──────────────────────────────────────────
+  ['POST', 'run/tool', runtime.runTool],
+  ['POST', 'run/event', runtime.runEvent],
+  ['POST', 'run/finish', runtime.runFinish],
+  ['POST', 'run/review', runtime.saveReview],
+
+  // ── execution layer (workspace) ─────────────────────────────────────────
+  ['GET', 'sessions/:id/events', runtime.sessionEvents],
+  ['GET', 'sessions/:id/files/:rest', runtime.sessionArtifact],
+  ['GET', 'preview/:sid/:rest', runtime.preview],
+  ['POST', 'tasks/:id/run', runtime.startTaskRun],
+  ['POST', 'webby', runtime.webbyBuild],
+
+  // ── integrations vault ──────────────────────────────────────────────────
+  ['GET', 'integrations', vault.listIntegrations],
+  ['POST', 'integrations', vault.saveIntegration],
+  ['POST', 'integrations/neon/provision', vault.provisionNeon],
+  ['POST', 'integrations/:id/test', vault.testIntegration],
+  ['DELETE', 'integrations/:id', vault.deleteIntegration],
+
+  // ── crm ─────────────────────────────────────────────────────────────────
+  ['GET', 'crm', crm.listContacts],
+  ['POST', 'crm', crm.createContact],
+  ['PATCH', 'crm/:id', crm.patchContact],
+  ['GET', 'crm/:id/activities', crm.contactActivities],
+  ['POST', 'crm/:id/activities', crm.addActivity],
+  ['POST', 'crm/:id/task', crm.contactToTask],
+
+  // ── docs ────────────────────────────────────────────────────────────────
+  ['GET', 'docs', docs.listDocs],
+  ['POST', 'docs', docs.createDoc],
+  ['GET', 'docs/:id', docs.getDoc],
+  ['PATCH', 'docs/:id', docs.patchDoc],
+  ['DELETE', 'docs/:id', docs.deleteDoc],
+
+  // ── channels ────────────────────────────────────────────────────────────
+  ['GET', 'channels', channels.listChannels],
+  ['GET', 'channels/:id/posts', channels.channelPosts],
+  ['POST', 'channels/:id/posts', channels.postMessage],
 ];
 
 function match(pattern: string, segments: string[]): Record<string, string> | null {
   const parts = pattern.split('/');
-  if (parts.length !== segments.length) return null;
+  const wildcard = parts[parts.length - 1] === ':rest';
+  const fixed = wildcard ? parts.length - 1 : parts.length;
+  if (wildcard ? segments.length < fixed : segments.length !== fixed) return null;
   const params: Record<string, string> = {};
-  for (let i = 0; i < parts.length; i++) {
+  for (let i = 0; i < fixed; i++) {
     const part = parts[i];
     if (part.startsWith(':')) params[part.slice(1)] = decodeURIComponent(segments[i]);
     else if (part !== segments[i]) return null;
   }
+  if (wildcard) params.rest = segments.slice(fixed).map(decodeURIComponent).join('/');
   return params;
 }
 
@@ -93,14 +141,17 @@ export const onRequest = async (context: any): Promise<Response> => {
     if (!params) continue;
 
     const isCron = pattern === 'cron/tick';
-    const isOpen = pattern === 'health';
+    // Previews are generated code served to an iframe: public, but sandboxed by
+    // the CSP header so it runs in an opaque origin.
+    const isOpen = pattern === 'health' || pattern.startsWith('preview/');
+    const RUN_TOKEN_ROUTES = new Set(['llm', 'callback', 'run/tool', 'run/event', 'run/finish', 'run/review']);
     let runSession: { id: string } | null = null;
 
     if (!isOpen && !(isCron ? cronAuthorised(request, env) || authorised(request, env) : authorised(request, env))) {
       // /llm and /callback also accept the per-session run token that the
       // dispatch payload carries, so Actions needs no repository secrets.
       const runToken = (request.headers.get('x-run-token') || '').trim();
-      if ((pattern === 'llm' || pattern === 'callback') && runToken) {
+      if (RUN_TOKEN_ROUTES.has(pattern) && runToken) {
         runSession = await sessionByRunToken(env, runToken);
       }
       if (!runSession) return fail('unauthorised', 401, 'unauthorised');

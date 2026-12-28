@@ -105,7 +105,7 @@ async function startSession(env: Env, agentId: string | null, taskId: string | n
   const runToken = token();
   await run(
     env,
-    `INSERT INTO os_sessions (id, agent_id, task_id, status, trigger, model, run_token, created_at) VALUES (?,?,?,?,?,?,?,?)`,
+    `INSERT INTO os_sessions (id, agent_id, task_id, status, trigger, model, run_token, kind, created_at) VALUES (?,?,?,?,?,?,?,?,?)`,
     sessionId,
     agentId,
     taskId,
@@ -113,6 +113,7 @@ async function startSession(env: Env, agentId: string | null, taskId: string | n
     trigger,
     agent ? `${agent.provider}/${agent.model}` : null,
     runToken,
+    agent?.slug === 'webby' ? 'builder' : 'task',
     now(),
   );
   if (taskId) await run(env, `UPDATE os_tasks SET session_id=?, status='in_progress', updated_at=? WHERE id=?`, sessionId, now(), taskId);
@@ -129,17 +130,23 @@ async function startSession(env: Env, agentId: string | null, taskId: string | n
     }
   }
 
+  // GitHub caps client_payload at 10 top-level properties, so the task travels
+  // as one nested object instead of being flattened.
   const dispatch = await dispatchAgent(env, {
     session_id: sessionId,
     run_token: runToken,
     task_id: taskId,
     agent_slug: agent?.slug || null,
-    title: task?.title || trigger,
-    detail: task?.detail || null,
     prompt: agent?.prompt || null,
-    department: task?.department || agent?.department || null,
-    role: agent?.role || null,
     skills,
+    task: {
+      title: task?.title || trigger,
+      detail: task?.detail || null,
+      department: task?.department || agent?.department || null,
+      role: agent?.role || null,
+      capability: (task as any)?.capability || null,
+      kind: agent?.slug === 'webby' ? 'builder' : 'task',
+    },
   });
   await run(env, `UPDATE os_sessions SET status=?, log=? WHERE id=?`, dispatch.ok ? 'running' : 'queued', dispatch.detail || null, sessionId);
   if (dispatch.ok) await run(env, `UPDATE os_sessions SET started_at=? WHERE id=?`, now(), sessionId);
