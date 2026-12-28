@@ -123,10 +123,10 @@ async function startSession(env: Env, agentId: string | null, taskId: string | n
   // needs no workspace key and no model key.
   let skills: { slug: string; body: string }[] = [];
   if (agent) {
-    const slugs = safeJson<string[]>(agent.skills, []).slice(0, 4);
+    const slugs = safeJson<string[]>(agent.skills, []).slice(0, 6);
     if (slugs.length) {
       const rows = await all<any>(env, `SELECT slug, body FROM os_skills WHERE slug IN (${slugs.map(() => '?').join(',')})`, ...slugs);
-      skills = rows.map((r) => ({ slug: r.slug, body: String(r.body).slice(0, 2500) }));
+      skills = rows.map((r) => ({ slug: r.slug, body: String(r.body).slice(0, 2600) }));
     }
   }
 
@@ -146,6 +146,8 @@ async function startSession(env: Env, agentId: string | null, taskId: string | n
       role: agent?.role || null,
       capability: (task as any)?.capability || null,
       kind: agent?.slug === 'webby' ? 'builder' : 'task',
+      // stays inside `task`: client_payload is capped at 10 top-level keys
+      mcp: agent?.slug === 'webby' ? ['filesystem'] : [],
     },
   });
   await run(env, `UPDATE os_sessions SET status=?, log=? WHERE id=?`, dispatch.ok ? 'running' : 'queued', dispatch.detail || null, sessionId);

@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import json
 import os
+import mcp
+import sandbox
 import re
 import sys
 import time
@@ -55,6 +57,31 @@ class Session:
         self.payload = payload
         self.id = payload.get("session_id") or ""
         self.token = payload.get("run_token") or ""
+        self.files: dict[str, str] = {}
+        self._pool = None
+
+    def local(self, name: str, args: dict) -> dict:
+        if name == "run_shell":
+            return sandbox.run_shell(self, args)
+        if name == "git_clone":
+            return sandbox.git_clone(self, args)
+        return {"ok": False, "error": f"unknown local tool {name}"}
+
+    def pool(self):
+        """MCP servers named in the dispatch, started once per session."""
+        if self._pool is None:
+            names = (self.payload.get("task") or {}).get("mcp") or []
+            if not names:
+                self._pool = False
+            else:
+                root = sandbox._root(self.id)  # noqa: SLF001
+                self._pool = mcp.Pool(list(names), root, log)
+                self.emit("mcp", {"servers": list(names), "tools": len(self._pool.tools)})
+        return self._pool or None
+
+    def mcp_spec(self) -> str:
+        pool = self.pool()
+        return pool.spec() if pool else ""
 
     def emit(self, kind: str, payload: dict, agent: str | None = None) -> None:
         try:
@@ -66,6 +93,15 @@ class Session:
         self.emit("status", {"text": text}, agent)
 
     def tool(self, name: str, args: dict) -> dict:
+        if name in ("run_shell", "git_clone"):
+            return self.local(name, args)
+        if name.startswith("mcp__"):
+            pool = self.pool()
+            if not pool:
+                return {"ok": False, "error": "no MCP servers for this session"}
+            res = pool.call(name, args)
+            self.emit("mcp_call", {"tool": name, "ok": res.get("ok")})
+            return res
         try:
             return _post("run/tool", self.token, {"tool": name, "args": args})
         except Exception as exc:  # noqa: BLE001
@@ -126,6 +162,9 @@ TOOL_SPEC = """\
 - sql {sql}                    استعلام قراءة فقط على قاعدة بيانات الشركة.
 - delegate {agent, title, detail}   فوّض مهمة لوكيل آخر (يبدأ جلسة جديدة).
 - plan {tasks:[{agent,title,detail}]}  وزّع خطة على عدة وكلاء.
+- run_shell {cmd, cwd?}        نفّذ أمراً في مساحة العمل (npm install, npm run build, ls, python…).
+- git_clone {repo, dest?}      استنسخ مستودعاً عاماً (owner/name) لتخصيصه.
+- mcp__<server>__<tool>       أدوات MCP (ملفات، جلب صفحات، ذاكرة) — تظهر قائمة بأسمائها أدناه إن كانت مفعّلة.
 - finish {summary}             أنهِ الجلسة بعد كتابة كل الملفات.
 
 قاعدة صارمة: لا تقل إنك أنجزت شيئاً لم تكتبه بأداة. كل تسليم = ملفات حقيقية.
@@ -136,6 +175,7 @@ def build_system(s: Session) -> str:
     p = s.payload
     skills = p.get("skills") or []
     skill_block = "\n\n".join(f"## {k.get('slug')}\n{k.get('body','')}" for k in skills if isinstance(k, dict))
+    mcp_spec = s.mcp_spec()
     parts = [
         p.get("prompt") or "أنت وكيل تنفيذ في Egytronic — استوديو رقمي في القاهرة.",
         f"القسم: {p.get('department') or '—'}\nالدور: {p.get('role') or '—'}",
@@ -143,6 +183,7 @@ def build_system(s: Session) -> str:
         "الهوية: برتقالي #FF6A00 على أسود #0b0b0b. عربي أولاً (RTL) وإنجليزي ثانياً. Alexandria للعناوين، Cairo للنص.",
         "لا تخترع أسعاراً أو شهادات عملاء أو أرقاماً. إذا احتجت قراراً تجارياً اطلبه.",
         TOOL_SPEC,
+        mcp_spec,
         "أعد JSON فقط بالشكل: {\"thought\": \"سبب قصير\", \"tool\": \"اسم الأداة\", \"args\": {}}",
         "أو عند الإنهاء: {\"thought\": \"...\", \"tool\": \"finish\", \"args\": {\"summary\": \"ملخص التسليم\"}}",
     ]
@@ -159,6 +200,7 @@ def task_prompt(s: Session) -> str:
 
 
 def run_loop(s: Session) -> tuple[str, bool]:
+    s.pool()
     system = build_system(s)
     messages = [{"role": "user", "content": task_prompt(s)}]
     written: list[str] = []
@@ -248,6 +290,7 @@ def run_builder(s: Session) -> tuple[str, bool]:
         "ممنوع أي رابط صورة خارجي: استخدم SVG inline أو تدرجات CSS أو رموز نصية فقط. "
         "كل صفحة HTML تحتاج meta description و Open Graph و JSON-LD (Organization وProduct/Service). "
         "لا تخترع أرقاماً أو شهادات. اكتب كوداً إنتاجياً نظيفاً مع aria-label للأزرار."
+        + ("\n\n" + s.mcp_spec() if s.mcp_spec() else "")
     )
     jobs = [{"role": r, "path": path, "agent": f"webby-{r}", "instruction": ins} for r, path, ins in BUILDERS]
     others = ", ".join(j["path"] for j in jobs)
@@ -275,6 +318,7 @@ def run_builder(s: Session) -> tuple[str, bool]:
             content = raw.strip()
         if not content:
             return {"path": job["path"], "ok": False, "error": "empty"}
+        s.files[job["path"]] = content
         res = s.tool("write_file", {"path": job["path"], "content": content, "author": agent})
         s.emit("cursor", {"agent": agent, "path": job["path"], "bytes": len(content)})
         return {"path": job["path"], "ok": bool(res.get("ok")), "bytes": len(content), "error": res.get("error")}
@@ -298,8 +342,54 @@ def run_builder(s: Session) -> tuple[str, bool]:
         "content": f"# {title}\n\n{brief}\n\n## الملفات\n" + "\n".join(f"- {f['path']} ({f['bytes']} bytes)" for f in files) + "\n",
         "author": "webby",
     })
+    verify_and_repair(s, system, title, brief, capability)
     review_artifacts(s)
     return f"بُني {len(files)} ملفاً: " + ", ".join(f["path"] for f in files), True
+
+
+def verify_and_repair(s: Session, system: str, title: str, brief: str, capability: str) -> None:
+    """A deterministic gate before the council: catch what a browser would."""
+    issues = sandbox.verify(s.files)
+    s.emit("verify", {"issues": issues, "checked": len(s.files)})
+    if not issues:
+        s.status("الفحص الآلي نجح: لا أخطاء بنيوية", "webby-verify")
+        return
+
+    by_file: dict[str, list[str]] = {}
+    for item in issues:
+        by_file.setdefault(item["path"], []).append(item["issue"])
+
+    for path, problems in list(by_file.items())[:2]:
+        body = s.files.get(path)
+        if not body:
+            continue
+        agent = f"webby-fix-{path.split('.')[-1]}"
+        s.status(f"إصلاح {path}: {len(problems)} ملاحظة", agent)
+        prompt = (
+            f"المشروع: {title}\nالوصف: {brief[:600]}\nالملف: {path}\n"
+            f"الملاحظات الواجب إصلاحها:\n- " + "\n- ".join(problems) + "\n\n"
+            f"هذا محتواه الحالي:\n```\n{body[:9000]}\n```\n\n"
+            "أصلح الملاحظات فقط دون تغيير الفكرة. أعد JSON: {\"content\": \"...\"} بالمحتوى الكامل."
+        )
+        try:
+            raw = s.llm(system, [{"role": "user", "content": prompt}])
+        except Exception as exc:  # noqa: BLE001
+            log(f"repair {path} failed: {exc}")
+            continue
+        obj = extract_json(raw) or {}
+        fixed = str(obj.get("content") or "").strip()
+        if len(fixed) < 80:
+            continue
+        s.files[path] = fixed
+        s.tool("write_file", {"path": path, "content": fixed, "author": agent})
+        s.emit("cursor", {"agent": agent, "path": path, "bytes": len(fixed)})
+
+    after = sandbox.verify(s.files)
+    s.emit("verify_final", {"issues": after, "fixed": len(issues) - len(after)})
+    s.status(
+        f"بعد الإصلاح: {len(after)} ملاحظة متبقية" if after else "الفحص الآلي نجح بعد الإصلاح",
+        "webby-verify",
+    )
 
 
 def review_artifacts(s: Session) -> None:
