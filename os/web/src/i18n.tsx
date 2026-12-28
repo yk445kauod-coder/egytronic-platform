@@ -24,6 +24,11 @@ const ar: Dict = {
   triggers: "المشغّلات",
   swarms: "الأسراب",
   catalog: "المنتجات والقوالب",
+  webby: "Webby — الباني",
+  channels: "القنوات",
+  crm: "العملاء (CRM)",
+  docs: "المستندات",
+  integrations: "التكاملات",
   site: "الموقع والتحليلات",
   settings: "الإعدادات",
 

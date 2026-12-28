@@ -245,7 +245,9 @@ def run_builder(s: Session) -> tuple[str, bool]:
     system = (
         "أنت Webby — وكيل بناء مواقع في Egytronic. تبني ملفات حقيقية، لا تصف. "
         "الهوية: #FF6A00 على #0b0b0b، RTL، خطوط Alexandria/Cairo، بدون مكتبات خارجية. "
-        "لا تخترع أرقاماً أو شهادات. اكتب كوداً إنتاجياً نظيفاً."
+        "ممنوع أي رابط صورة خارجي: استخدم SVG inline أو تدرجات CSS أو رموز نصية فقط. "
+        "كل صفحة HTML تحتاج meta description و Open Graph و JSON-LD (Organization وProduct/Service). "
+        "لا تخترع أرقاماً أو شهادات. اكتب كوداً إنتاجياً نظيفاً مع aria-label للأزرار."
     )
     jobs = [{"role": r, "path": path, "agent": f"webby-{r}", "instruction": ins} for r, path, ins in BUILDERS]
     others = ", ".join(j["path"] for j in jobs)
@@ -260,7 +262,8 @@ def run_builder(s: Session) -> tuple[str, bool]:
             f"ملفك: {job['path']} — {job['instruction']}\n"
             f"ملفات المشروع الأخرى: {others}.\n"
             "اكتب محتوى الملف كاملاً وجاهزاً. أعد JSON: {\"content\": \"...\"} فقط."
-            + (" يجب أن يكون HTML5 كاملاً يربط styles.css و app.js." if job["path"].endswith(".html") else "")
+            + (" يجب أن يكون HTML5 كاملاً يربط styles.css و app.js، مع meta description وog: وJSON-LD." if job["path"].endswith(".html") else "")
+            + (" استخدم SVG inline لكل الأيقونات والصور." if job["path"].endswith(".css") else "")
         )
         try:
             raw = s.llm(system, [{"role": "user", "content": prompt}])

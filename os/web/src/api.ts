@@ -95,6 +95,35 @@ export const api = {
   chat: (message: string, conversation_id = "main") => post("chat", { message, conversation_id }),
   messages: (conversation = "main") => get(`messages?conversation=${conversation}`),
 
+  // execution layer
+  sessionEvents: (id: string, after = 0) => get(`sessions/${id}/events?after=${after}`),
+  sessionFile: (id: string, path: string) => get(`sessions/${id}/files/${path}`),
+  runTask: (id: string, body: unknown = {}) => post(`tasks/${id}/run`, body),
+  webby: (body: unknown) => post("webby", body),
+
+  integrations: () => get("integrations"),
+  saveIntegration: (body: unknown) => post("integrations", body),
+  testIntegration: (id: string) => post(`integrations/${id}/test`),
+  deleteIntegration: (id: string) => req(`integrations/${id}`, { method: "DELETE" }),
+  provisionNeon: (body: unknown) => post("integrations/neon/provision", body),
+
+  crm: () => get("crm"),
+  createContact: (body: unknown) => post("crm", body),
+  patchContact: (id: string, body: unknown) => patch(`crm/${id}`, body),
+  contactActivities: (id: string) => get(`crm/${id}/activities`),
+  addActivity: (id: string, body: unknown) => post(`crm/${id}/activities`, body),
+  contactToTask: (id: string, body: unknown) => post(`crm/${id}/task`, body),
+
+  docs: (q = "") => get(`docs${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  doc: (id: string) => get(`docs/${id}`),
+  createDoc: (body: unknown) => post("docs", body),
+  patchDoc: (id: string, body: unknown) => patch(`docs/${id}`, body),
+  deleteDoc: (id: string) => req(`docs/${id}`, { method: "DELETE" }),
+
+  channels: () => get("channels"),
+  channelPosts: (id: string) => get(`channels/${id}/posts`),
+  postMessage: (id: string, body: unknown) => post(`channels/${id}/posts`, body),
+
   memory: () => get("memory"),
   saveMemory: (body: unknown) => post("memory", body),
 };

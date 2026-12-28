@@ -2,6 +2,22 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useI18n } from "../i18n";
 import { Empty, Loading, Modal, StatusBadge, timeAgo, useToast } from "../components/ui";
+import { EventStream, ReviewBadges, useRunStream } from "../components/agent";
+
+function RunView({ sessionId }: { sessionId: string }) {
+  const { events, reviews, session } = useRunStream(sessionId);
+  const live = ["queued", "running"].includes(session?.status);
+  return (
+    <>
+      <div className="panel-head" style={{ marginTop: 16 }}>
+        <b>سجل التشغيل</b>
+        <span className="muted small">{live ? "يعمل الآن" : session?.status}</span>
+      </div>
+      <EventStream events={events} live={live} />
+      <ReviewBadges reviews={reviews} />
+    </>
+  );
+}
 
 export default function Sessions({ ctx }: { ctx: any }) {
   const { t, locale } = useI18n();

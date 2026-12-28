@@ -19,22 +19,28 @@ import Swarms from "./pages/Swarms";
 import Catalog from "./pages/Catalog";
 import Site from "./pages/Site";
 import Settings from "./pages/Settings";
+import Webby from "./pages/Webby";
+import Channels from "./pages/Channels";
+import CRM from "./pages/CRM";
+import Docs from "./pages/Docs";
+import Integrations from "./pages/Integrations";
 
 export type OsState = any;
 
 const NAV: { group: string; items: [string, string, string][] }[] = [
-  { group: "nav.command", items: [["/", "overview", "overview"], ["/chat", "chat", "chat"], ["/site", "site", "site"]] },
-  { group: "nav.work", items: [["/agents", "agents", "agents"], ["/tasks", "kanban", "kanban"], ["/sessions", "sessions", "sessions"], ["/swarms", "swarms", "swarms"]] },
+  { group: "nav.command", items: [["/", "overview", "overview"], ["/chat", "chat", "chat"], ["/crm", "crm", "crm"], ["/site", "site", "site"]] },
+  { group: "nav.work", items: [["/webby", "webby", "webby"], ["/agents", "agents", "agents"], ["/tasks", "kanban", "kanban"], ["/sessions", "sessions", "sessions"], ["/swarms", "swarms", "swarms"], ["/channels", "channels", "channels"]] },
   { group: "nav.govern", items: [["/outcomes", "outcomes", "outcomes"], ["/approvals", "approvals", "approvals"], ["/audit", "audit", "audit"]] },
-  { group: "nav.library", items: [["/skills", "skills", "skills"], ["/connectors", "connectors", "connectors"], ["/triggers", "triggers", "triggers"], ["/catalog", "catalog", "catalog"]] },
-  { group: "nav.system", items: [["/settings", "settings", "settings"]] },
+  { group: "nav.library", items: [["/skills", "skills", "skills"], ["/connectors", "connectors", "connectors"], ["/triggers", "triggers", "triggers"], ["/catalog", "catalog", "catalog"], ["/docs", "docs", "docs"]] },
+  { group: "nav.system", items: [["/integrations", "integrations", "integrations"], ["/settings", "settings", "settings"]] },
 ];
 
 const TITLES: Record<string, string> = {
   "/": "overview", "/chat": "chat", "/agents": "agents", "/tasks": "kanban", "/sessions": "sessions",
   "/swarms": "swarms", "/outcomes": "outcomes", "/approvals": "approvals", "/audit": "audit",
   "/skills": "skills", "/connectors": "connectors", "/triggers": "triggers", "/catalog": "catalog",
-  "/site": "site", "/settings": "settings",
+  "/site": "site", "/settings": "settings", "/webby": "webby", "/channels": "channels",
+  "/crm": "crm", "/docs": "docs", "/integrations": "integrations",
 };
 
 const ease = [0.2, 0, 0, 1] as const;
@@ -345,6 +351,11 @@ function App() {
         <Route path="/catalog" element={<Catalog ctx={ctx} />} />
         <Route path="/site" element={<Site />} />
         <Route path="/settings" element={<Settings ctx={ctx} />} />
+        <Route path="/webby" element={<Webby />} />
+        <Route path="/channels" element={<Channels />} />
+        <Route path="/crm" element={<CRM />} />
+        <Route path="/docs" element={<Docs />} />
+        <Route path="/integrations" element={<Integrations />} />
         <Route path="*" element={<Overview ctx={ctx} />} />
       </Routes>
     </Shell>

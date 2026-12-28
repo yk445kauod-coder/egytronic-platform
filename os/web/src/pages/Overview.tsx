@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { api } from "../api";
 import { useI18n } from "../i18n";
 import { Avatar, DEPT_AR, Empty, Loading, Meter, PageHead, Panel, Stat, StatusBadge, timeAgo } from "../components/ui";
+import { AgentOrb } from "../components/agent";
 
 const FLOW = ["intake", "triage", "outcome", "tasks", "sessions", "verify", "approve", "deliver", "audit", "learn"];
 
@@ -48,6 +49,23 @@ export default function Overview({ ctx }: { ctx: any }) {
           </>
         }
       />
+
+      {agents.length > 0 && (
+        <div className="team-strip">
+          {agents.map((a) => (
+            <Link
+              key={a.id}
+              to={`/agents/${a.slug}`}
+              className={`teammate ${a.open_tasks ? "busy" : ""}`}
+              title={`${a.name_ar} · ${DEPT_AR[a.department] || a.department}`}
+            >
+              <AgentOrb slug={a.slug} name={a.name_ar} size={36} state={a.open_tasks ? "thinking" : "idle"} />
+              <span className="tm-name">{a.name_ar}</span>
+              {a.open_tasks ? <span className="tm-load">{a.open_tasks}</span> : null}
+            </Link>
+          ))}
+        </div>
+      )}
 
       <div className="grid g5 stagger" style={{ marginBottom: 14 }}>
         <Stat label={locale === "ar" ? "وكلاء نشطون" : "Active agents"} value={c.agents || 0} note={`${agents.length} ${locale === "ar" ? "إجمالي" : "total"}`} accent />
