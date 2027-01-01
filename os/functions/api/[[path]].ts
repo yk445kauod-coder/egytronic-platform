@@ -6,6 +6,7 @@ import * as agents from '../_lib/handlers/agents';
 import * as work from '../_lib/handlers/work';
 import * as council from '../_lib/handlers/council';
 import * as sites from '../_lib/handlers/sites';
+import * as bookings from '../_lib/handlers/bookings';
 import * as chat from '../_lib/handlers/chat';
 import * as catalog from '../_lib/handlers/catalog';
 import * as site from '../_lib/handlers/site';
@@ -86,6 +87,11 @@ const routes: [string, string, Handler][] = [
   ['GET', 'preview/:sid/:rest', runtime.preview],
   ['POST', 'tasks/:id/run', runtime.startTaskRun],
   ['POST', 'webby', runtime.webbyBuild],
+
+  // ── bookings (client records) ────────────────────────────────────────
+  ['GET', 'bookings', bookings.list],
+  ['PATCH', 'bookings/:id', bookings.patch],
+  ['GET', 'invoice', bookings.invoice],
 
   // ── published sites ──────────────────────────────────────────────────
   ['POST', 'sites', sites.build],

@@ -1863,3 +1863,17 @@ button.list-row:last-child { border-bottom: 0; }
 .chip-btn { background: #14141a; border: 1px solid #2a2a31; color: #cfcfd6; padding: 8px 14px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; }
 .chip-btn.on { border-color: #ff6a00; color: #ffb27a; }
 .build-row a { text-decoration: none; }
+
+.bk { display: grid; gap: 12px; }
+.bk-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.bk-bar input { background: #0d0d10; color: #f2f2f4; border: 1px solid #2a2a31; border-radius: 10px; padding: 9px 12px; font: inherit; }
+.bk-money { color: #9a9aa5; font-size: 13px; }
+.bk-list { display: grid; gap: 8px; }
+.bk-row { display: grid; grid-template-columns: 90px 1fr 1fr auto; gap: 14px; align-items: center; background: #0d0d10; border: 1px solid #232329; border-radius: 12px; padding: 12px 14px; }
+.bk-row.confirmed { border-color: #2f6b3d; }
+.bk-row.cancelled { opacity: .45; }
+.bk-row b { display: block; font-size: 14px; }
+.bk-row span { color: #8a8a93; font-size: 12px; }
+.bk-when b { color: #ffb27a; font-size: 18px; }
+.bk-act { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 720px) { .bk-row { grid-template-columns: 1fr; gap: 6px; } }
