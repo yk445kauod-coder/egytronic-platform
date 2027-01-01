@@ -315,7 +315,7 @@ def build_gate(s: Session, capability: str) -> dict:
     checks: list[dict] = []
     # The filesystem MCP server and run_shell do not agree on cwd, so every
     # command resolves its file by search under the session's own tree.
-    base = f"/tmp/os-ws/{s.id}"
+    base = sandbox._root(s.id)  # noqa: SLF001 - TMPDIR differs on the runner
 
     def run(cmd: str, step: str) -> bool:
         res = s.tool("run_shell", {"cmd": cmd, "timeout": 120, "author": "webby-build"})
