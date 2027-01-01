@@ -1,0 +1,55 @@
+name: client-site
+
+# Gives a client business its own address, away from the OS domain: the published
+# page is copied out of the OS and deployed as its own Pages project
+# (egytronic-<slug>.pages.dev). The OS stays the control room; the customer never
+# sees it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: Site slug from /api/sites (e.g. site-a739)
+        required: true
+        type: string
+      project:
+        description: Pages project name (defaults to egytronic-<slug>)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Resolve project name
+        id: name
+        run: |
+          project="${{ inputs.project }}"
+          [ -z "$project" ] && project="egytronic-${{ inputs.slug }}"
+          echo "project=$project" >> "$GITHUB_OUTPUT"
+
+      - name: Copy the published page
+        run: |
+          mkdir -p dist
+          curl -fsS "https://egytronic-os.pages.dev/s/${{ inputs.slug }}" -o dist/index.html
+          test -s dist/index.html
+          grep -q 'dir="rtl"' dist/index.html
+          echo "bytes: $(wc -c < dist/index.html)"
+
+      - name: Deploy to its own Pages project
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          npx -y wrangler@3 pages deploy dist \
+            --project-name "${{ steps.name.outputs.project }}" \
+            --branch main --commit-dirty=true | tee deploy.log
+          grep -Eo 'https://[a-z0-9.-]+\.pages\.dev' deploy.log | tail -1
+
+      - name: Report
+        run: |
+          echo "### ${{ inputs.slug }} → https://${{ steps.name.outputs.project }}.pages.dev" >> "$GITHUB_STEP_SUMMARY"
