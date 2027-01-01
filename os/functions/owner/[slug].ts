@@ -45,6 +45,7 @@ async function dashboard(env: Env, s: any, slug: string, note = '') {
   const bookings = await all<any>(env, `SELECT b.*, s.name AS service FROM bk_bookings b LEFT JOIN bk_services s ON s.id=b.service_id WHERE b.tenant_id=? ORDER BY b.slot_at DESC LIMIT 30`, t);
   const services = await all<any>(env, `SELECT * FROM bk_services WHERE tenant_id=? ORDER BY sort`, t);
   const orders = await all<any>(env, `SELECT * FROM sh_orders WHERE tenant_id=? ORDER BY created_at DESC LIMIT 20`, t);
+  const products = await all<any>(env, `SELECT * FROM sh_products WHERE tenant_id=? ORDER BY name LIMIT 30`, t);
   const money = await first<any>(env, `SELECT SUM(CASE WHEN status IN ('confirmed','done') THEN price_cents ELSE 0 END) AS earned, SUM(CASE WHEN status='pending' THEN price_cents ELSE 0 END) AS pending FROM bk_bookings WHERE tenant_id=?`, t);
   const shop = await first<any>(env, `SELECT COUNT(*) AS n, SUM(CASE WHEN status='paid' THEN total_cents ELSE 0 END) AS paid FROM sh_orders WHERE tenant_id=?`, t);
 
@@ -88,6 +89,13 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
 <form method="post" class="row" style="margin-top:9px"><input type="hidden" name="action" value="service_add">
   <input name="name" placeholder="خدمة جديدة" style="max-width:230px"><input name="price" placeholder="السعر" inputmode="decimal" style="max-width:110px">
   <button class="light">إضافة</button></form>
+<h2>منتجات المتجر</h2>
+<table><tr><th>المنتج</th><th>السعر</th><th></th></tr>${products.map((x: any) => `<tr><td>${esc(x.name)}</td><td>${egp(x.price_cents)}</td>
+  <td>${x.active ? `<form method="post" class="f"><input type="hidden" name="action" value="product_off"><input type="hidden" name="id" value="${esc(x.id)}"><button class="ghost">إيقاف</button></form>` : '<span class="muted">موقوف</span>'}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">مفيش منتجات.</td></tr>'}</table>
+<form method="post" class="row" style="margin-top:9px"><input type="hidden" name="action" value="product_add">
+  <input name="name" placeholder="منتج جديد" style="max-width:230px"><input name="price" placeholder="السعر" inputmode="decimal" style="max-width:110px">
+  <button class="light">إضافة</button></form>
+
 <h2>طلبات المتجر</h2>
 <table><tr><th>الكود</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th></th></tr>${oRows || '<tr><td colspan="5" class="muted">مفيش طلبات.</td></tr>'}</table>`);
 }
@@ -104,8 +112,21 @@ export const onRequest = async (context: any): Promise<Response> => {
     const form = await context.request.formData();
     const action = String(form.get('action') || '');
     if (action === 'login') {
+      const ip = context.request.headers.get('cf-connecting-ip') || 'unknown';
+      const recent = await first<any>(
+        env,
+        `SELECT COUNT(*) AS n FROM cl_login_fails WHERE tenant_slug=? AND ip=? AND ts > datetime('now','-10 minutes')`,
+        slug,
+        ip,
+      );
+      if ((recent?.n || 0) >= 10) return html(loginPage(tenant.name, 'محاولات كتير. استنى عشر دقايق.'), 429);
+
       const session = await checkOwner(env, slug, String(form.get('login') || ''), String(form.get('password') || ''));
-      if (!session) return html(loginPage(tenant.name, 'البيانات غلط.'), 401);
+      if (!session) {
+        await run(env, `INSERT INTO cl_login_fails (id, tenant_slug, ip) VALUES (?,?,?)`, id('lf'), slug, ip);
+        return html(loginPage(tenant.name, 'البيانات غلط.'), 401);
+      }
+      await run(env, `DELETE FROM cl_login_fails WHERE tenant_slug=? AND ip=?`, slug, ip);
       return new Response(null, {
         status: 303,
         headers: { location: `/owner/${slug}`, 'set-cookie': cookie(slug, await makeSession(session, env)) },
@@ -121,7 +142,9 @@ export const onRequest = async (context: any): Promise<Response> => {
     if (action === 'booking') {
       const status = String(form.get('status') || '');
       if (!['confirmed', 'done', 'cancelled'].includes(status)) return html(await dashboard(env, session, slug, 'حالة غير معروفة'), 422);
-      await run(env, `UPDATE bk_bookings SET status=? WHERE id=? AND tenant_id=?`, status, String(form.get('id') || ''), t);
+      const owned = await first<any>(env, `SELECT id FROM bk_bookings WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
+      if (!owned) return html(await dashboard(env, session, slug, 'الحجز ده مش بتاعك'), 404);
+      await run(env, `UPDATE bk_bookings SET status=? WHERE id=? AND tenant_id=?`, status, owned.id, t);
       return back();
     }
     if (action === 'price') {
@@ -137,10 +160,23 @@ export const onRequest = async (context: any): Promise<Response> => {
       await run(env, `INSERT INTO bk_services (id, tenant_id, name, price_cents) VALUES (?,?,?,?)`, id('sv'), t, name, Math.round(value * 100));
       return back();
     }
+    if (action === 'product_add') {
+      const name = String(form.get('name') || '').trim().slice(0, 80);
+      const value = Number.parseFloat(String(form.get('price') || '').replace(/[^\d.]/g, '')) || 0;
+      if (!name) return html(await dashboard(env, session, slug, 'اسم المنتج مطلوب'), 422);
+      await run(env, `INSERT INTO sh_products (id, tenant_id, name, price_cents, stock) VALUES (?,?,?,?,?)`, id('pr'), t, name, Math.round(value * 100), 10);
+      return back();
+    }
+    if (action === 'product_off') {
+      await run(env, `UPDATE sh_products SET active=0 WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
+      return back();
+    }
     if (action === 'order') {
       const status = String(form.get('status') || '');
       if (!['paid', 'cancelled'].includes(status)) return html(await dashboard(env, session, slug, 'حالة غير معروفة'), 422);
-      await run(env, `UPDATE sh_orders SET status=? WHERE id=? AND tenant_id=?`, status, String(form.get('id') || ''), t);
+      const owned = await first<any>(env, `SELECT id FROM sh_orders WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
+      if (!owned) return html(await dashboard(env, session, slug, 'الطلب ده مش بتاعك'), 404);
+      await run(env, `UPDATE sh_orders SET status=? WHERE id=? AND tenant_id=?`, status, owned.id, t);
       return back();
     }
     return html(loginPage(tenant.name, 'طلب غير معروف'), 400);

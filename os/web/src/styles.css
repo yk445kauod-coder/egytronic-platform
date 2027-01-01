@@ -1877,3 +1877,7 @@ button.list-row:last-child { border-bottom: 0; }
 .bk-when b { color: #ffb27a; font-size: 18px; }
 .bk-act { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 @media (max-width: 720px) { .bk-row { grid-template-columns: 1fr; gap: 6px; } }
+
+.menu-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.menu-table th, .menu-table td { text-align: right; padding: 7px 9px; border-bottom: 1px solid #232329; }
+.menu-table input { background: #0d0d10; color: #f2f2f4; border: 1px solid #2a2a31; border-radius: 8px; padding: 6px 9px; width: 110px; font: inherit; }
