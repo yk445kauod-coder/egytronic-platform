@@ -5,22 +5,36 @@ const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 const egp = (c: number) => `${(c / 100).toLocaleString('ar-EG')} ج.م`;
 
-// A deterministic sticker per product: same name always draws the same shape, so
-// a catalogue looks illustrated without shipping a single image file.
-function sticker(name: string, i: number): string {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  const palettes = [
-    ['#ffd166', '#ef476f'], ['#a0e7e5', '#118ab2'], ['#ffb4a2', '#6d597a'],
-    ['#cdb4db', '#3d405b'], ['#b8f2e6', '#0b6e4f'], ['#ffe066', '#d00000'],
-  ];
-  const [bg, ink] = palettes[(i + Math.floor(h / 60)) % palettes.length];
-  const initial = esc([...name.trim()][0] || '★');
-  return `<svg viewBox="0 0 100 100" class="sticker" aria-hidden="true">
-    <path d="M50 6c22 0 44 12 44 38 0 26-18 50-44 50S6 70 6 44C6 18 28 6 50 6z" fill="${bg}" stroke="#171512" stroke-width="4"/>
-    <circle cx="72" cy="26" r="6" fill="#fff" opacity=".7"/>
-    <text x="50" y="66" text-anchor="middle" font-size="44" font-weight="800" fill="${ink}" font-family="Cairo,sans-serif">${initial}</text>
-  </svg>`;
+async function priceCart(env: Env, tenantId: string, wanted: any[], code: string) {
+  const products = await all<any>(env, `SELECT * FROM sh_products WHERE tenant_id=? AND active=1`, tenantId);
+  const lines: { product: any; qty: number }[] = [];
+  for (const w of (Array.isArray(wanted) ? wanted : []).slice(0, 40)) {
+    const p = products.find((x) => x.id === String(w.id));
+    if (!p) continue;
+    const qty = Math.max(1, Math.min(Number(p.stock) || 0, Number.parseInt(String(w.qty || 1), 10) || 1));
+    if (!qty) continue;
+    lines.push({ product: p, qty });
+  }
+  const subtotal = lines.reduce((s, l) => s + l.product.price_cents * l.qty, 0);
+  const settings =
+    (await first<any>(env, `SELECT * FROM sh_settings WHERE tenant_id=?`, tenantId)) ||
+    { shipping_cents: 5000, free_over_cents: 100000 };
+
+  let discount = 0;
+  let coupon: any = null;
+  const clean = String(code || '').trim().toUpperCase().slice(0, 24);
+  if (clean && subtotal > 0) {
+    coupon = await first<any>(
+      env,
+      `SELECT * FROM sh_coupons WHERE tenant_id=? AND code=? AND active=1 AND used < max_uses AND min_total_cents <= ?`,
+      tenantId, clean, subtotal,
+    );
+    if (coupon) {
+      discount = coupon.kind === 'percent' ? Math.round((subtotal * coupon.value) / 100) : Math.min(coupon.value, subtotal);
+    }
+  }
+  const shipping = subtotal === 0 || subtotal - discount >= settings.free_over_cents ? 0 : settings.shipping_cents;
+  return { lines, subtotal, discount, shipping, total: Math.max(0, subtotal - discount) + shipping, coupon, settings };
 }
 
 export const onRequest = async (context: any): Promise<Response> => {
@@ -28,181 +42,311 @@ export const onRequest = async (context: any): Promise<Response> => {
   const slug = String(context.params.slug || '');
   const tenant = await first<any>(env, `SELECT * FROM bk_tenants WHERE slug=?`, slug);
   if (!tenant) return new Response('not found', { status: 404 });
-  const products = await all<any>(env, `SELECT * FROM sh_products WHERE tenant_id=? AND active=1 ORDER BY name`, tenant.id);
+  const url = new URL(context.request.url);
+  const origin = url.origin;
+
+  const products = await all<any>(env, `SELECT * FROM sh_products WHERE tenant_id=? AND active=1 ORDER BY category, name`, tenant.id);
+  const categories = [...new Set(products.map((p) => p.category || 'عام'))];
 
   if (context.request.method === 'POST') {
     const b = (await context.request.json().catch(() => ({}))) as any;
+    if (String(b.action || '') === 'quote') {
+      const q = await priceCart(env, tenant.id, b.items, b.coupon);
+      return Response.json({
+        ok: true,
+        subtotal: q.subtotal,
+        discount: q.discount,
+        shipping: q.shipping,
+        total: q.total,
+        coupon: q.coupon ? { code: q.coupon.code } : null,
+        coupon_error: b.coupon && !q.coupon ? 'الكوبون مش صالح أو لسه مكملش الحد' : '',
+        lines: q.lines.map((l) => ({ id: l.product.id, qty: l.qty })),
+      });
+    }
+
     const customer = String(b.customer || '').trim().slice(0, 80);
     const phone = String(b.phone || '').replace(/[^0-9+]/g, '').slice(0, 20);
     const address = String(b.address || '').trim().slice(0, 200);
-    const wanted = Array.isArray(b.items) ? b.items.slice(0, 40) : [];
+    const city = String(b.city || '').trim().slice(0, 60);
+    const note = String(b.note || '').trim().slice(0, 300);
     if (customer.length < 2) return Response.json({ error: 'اكتب اسمك.' }, { status: 422 });
     if (phone.length < 10) return Response.json({ error: 'رقم الموبايل ناقص.' }, { status: 422 });
-    if (!wanted.length) return Response.json({ error: 'السلة فاضية.' }, { status: 422 });
+    if (address.length < 6) return Response.json({ error: 'اكتب العنوان بالتفصيل.' }, { status: 422 });
 
-    // Prices come from the database, never from the browser.
+    const q = await priceCart(env, tenant.id, b.items, b.coupon);
+    if (!q.lines.length) return Response.json({ error: 'السلة فاضية أو الكمية مش متاحة.' }, { status: 422 });
+
     const orderId = id('or');
     const code = 'OR-' + Math.random().toString(36).slice(2, 6).toUpperCase();
-    let total = 0;
-    const lines: any[] = [];
-    for (const line of wanted) {
-      const product = products.find((p) => p.id === String(line.id));
-      const qty = Math.max(1, Math.min(20, Number.parseInt(String(line.qty || 1), 10) || 1));
-      if (!product) continue;
-      total += product.price_cents * qty;
-      lines.push({ product, qty });
-    }
-    if (!lines.length) return Response.json({ error: 'مفيش منتجات صالحة في السلة.' }, { status: 422 });
-
-    await run(env, `INSERT INTO sh_orders (id, tenant_id, code, customer, phone, address, total_cents, status) VALUES (?,?,?,?,?,?,?,?)`,
-      orderId, tenant.id, code, customer, phone, address, total, 'new');
-    for (const line of lines) {
+    await run(
+      env,
+      `INSERT INTO sh_orders (id, tenant_id, code, customer, phone, address, total_cents, status,
+        subtotal_cents, discount_cents, shipping_cents, coupon, payment, note)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      orderId, tenant.id, code, customer, phone, `${address}${city ? ' — ' + city : ''}`, q.total, 'new',
+      q.subtotal, q.discount, q.shipping, q.coupon ? q.coupon.code : '', 'cod', note,
+    );
+    for (const line of q.lines) {
       await run(env, `INSERT INTO sh_order_items (id, order_id, product_id, name, price_cents, qty) VALUES (?,?,?,?,?,?)`,
         id('oi'), orderId, line.product.id, line.product.name, line.product.price_cents, line.qty);
+      await run(env, `UPDATE sh_products SET stock=MAX(0, stock-?) WHERE id=?`, line.qty, line.product.id);
     }
-    return Response.json({ ok: true, code, total, items: lines.length }, { status: 201 });
+    if (q.coupon) await run(env, `UPDATE sh_coupons SET used=used+1 WHERE id=?`, q.coupon.id);
+    return Response.json({ ok: true, code, total: q.total, items: q.lines.length }, { status: 201 });
   }
 
-  const origin = new URL(context.request.url).origin;
-  const canonical = `${origin}/shop/${slug}`;
-  const cheapest = products.reduce((m, p) => (m === 0 || p.price_cents < m ? p.price_cents : m), 0);
-  const description = `${tenant.name} — ${products.length} منتج بأسعار معلنة، توصيل داخل القاهرة. اطلب أونلاين والدفع عند الاستلام.`;
-  const wa = String(tenant.phone || '').replace(/[^0-9]/g, '');
+  const head = (title: string, desc: string, canonical: string, extra = '') => `<!doctype html><html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${esc(canonical)}">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${esc(canonical)}"><meta property="og:type" content="website">
+${extra}
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fbfaf7;color:#12110f;font-family:Cairo,sans-serif;line-height:1.75}
+header.top{position:sticky;top:0;z-index:20;background:#fffffff2;backdrop-filter:blur(8px);border-bottom:1px solid #e7e2d8}
+.wrap{width:min(1120px,94vw);margin:0 auto}
+header.top .topbar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;flex-wrap:wrap}
+.brand{font-weight:800;font-size:18px;text-decoration:none;color:inherit}
+nav.cats{display:flex;gap:6px;overflow:auto;padding:0 0 10px}
+nav.cats a{padding:6px 12px;border:1px solid #e2ddd3;border-radius:999px;text-decoration:none;font-size:13px;white-space:nowrap;color:inherit}
+nav.cats a.on{background:#12110f;color:#fff;border-color:#12110f}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:16px;margin:18px 0 40px}
+.card{background:#fff;border:1px solid #e7e2d8;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.thumb{aspect-ratio:1;background:linear-gradient(135deg,#f2efe8,#e9e4d9);display:grid;place-items:center;font-size:34px;font-weight:800;color:#b9b2a4;text-decoration:none}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.body{padding:12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.body a{text-decoration:none;color:inherit;font-weight:700;font-size:14.5px}
+.price{font-weight:800}
+.was{color:#9a948a;text-decoration:line-through;font-size:12px;margin-inline-start:6px}
+.stock{font-size:11.5px;color:#6b665d}.stock.out{color:#a32626}
+button{font:inherit;cursor:pointer}
+.btn{display:inline-block;padding:10px 16px;border-radius:10px;border:1px solid #12110f;background:#12110f;color:#fff;text-decoration:none;font-weight:700;font-size:14px}
+.btn.light{background:#fff;color:#12110f}.btn:disabled{opacity:.45;cursor:not-allowed}
+.product{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;margin:22px 0}
+@media(max-width:780px){.product{grid-template-columns:1fr}.layout{grid-template-columns:1fr!important}}
+.product .thumb{aspect-ratio:1;border-radius:18px;border:1px solid #e7e2d8;background:#fff;font-size:64px}
+.crumbs{font-size:13px;color:#6b665d;margin-top:14px}.crumbs a{text-decoration:none;color:inherit}
+h1{font-size:clamp(22px,4vw,32px);margin:6px 0 8px;line-height:1.3}
+.desc{color:#3f3b35}
+table.sum{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e7e2d8;border-radius:12px;overflow:hidden}
+table.sum td{padding:9px 12px;border-bottom:1px solid #f0ece3;font-size:14px}
+table.sum tr:last-child td{border:0;font-weight:800}
+aside.cart{background:#fff;border:1px solid #e7e2d8;border-radius:14px;padding:14px;position:sticky;top:76px}
+.cartline{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;padding:6px 0;border-bottom:1px dashed #ece7dc}
+form.check{display:grid;gap:9px;margin-top:10px}
+input,textarea{font:inherit;padding:10px 12px;border:1px solid #dcd6ca;border-radius:10px;background:#fff;width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.track{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.step{flex:1;min-width:110px;background:#fff;border:1px solid #e7e2d8;border-radius:12px;padding:10px;font-size:13px;text-align:center}
+.step.on{border-color:#12110f;background:#12110f;color:#fff}
+footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:13px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#12110f;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+</style></head><body>`;
 
-  // SEO + AEO + GEO in one structured graph: a machine reading this page can
-  // answer "what does it sell, at what price, can I return it" without scraping.
-  const jsonld = {
+  const nav = `<header class="top"><div class="wrap">
+    <div class="topbar">
+      <a class="brand" href="/shop/${esc(slug)}">${esc(tenant.name)}</a>
+      <form method="get" style="display:flex;gap:6px;flex:1;max-width:340px">
+        <input name="q" value="${esc(url.searchParams.get('q') || '')}" placeholder="ابحث عن منتج">
+        <button class="btn light" type="submit">بحث</button>
+      </form>
+    </div>
+    <nav class="cats">
+      <a class="${url.searchParams.get('cat') ? '' : 'on'}" href="/shop/${esc(slug)}">الكل</a>
+      ${categories.map((c) => `<a class="${url.searchParams.get('cat') === c ? 'on' : ''}" href="/shop/${esc(slug)}?cat=${encodeURIComponent(c)}">${esc(c)}</a>`).join('')}
+    </nav>
+  </div></header>`;
+
+  const footer = () => `<footer><div class="wrap">${esc(tenant.name)} · الأسعار بالجنيه المصري · الدفع عند الاستلام · الاسترجاع ١٤ يوم</div></footer></body></html>`;
+
+  const orderCode = String(url.searchParams.get('order') || '').toUpperCase();
+  if (orderCode) {
+    const order = await first<any>(env, `SELECT * FROM sh_orders WHERE tenant_id=? AND code=?`, tenant.id, orderCode);
+    if (!order) {
+      return new Response(head('طلب مش موجود', '', `${origin}/shop/${slug}`) + nav + `<div class="wrap"><h1>مفيش طلب بالكود ده</h1><a class="btn" href="/shop/${slug}">رجوع للمتجر</a></div>${footer()}`, {
+        status: 404,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      });
+    }
+    const items = await all<any>(env, `SELECT * FROM sh_order_items WHERE order_id=?`, order.id);
+    const steps = ['new', 'confirmed', 'shipped', 'delivered'];
+    const labels: Record<string, string> = { new: 'اتسجل', confirmed: 'اتأكد', shipped: 'اتشحن', delivered: 'اتسلّم', cancelled: 'اتلغى' };
+    const at = steps.indexOf(order.status);
+    return new Response(
+      head(`طلب ${order.code} — ${tenant.name}`, 'متابعة حالة الطلب', `${origin}/shop/${slug}?order=${order.code}`) + nav +
+        `<div class="wrap"><h1>طلب ${esc(order.code)}</h1>
+        <p class="desc">الحالة: <b>${esc(labels[order.status] || order.status)}</b></p>
+        <div class="track">${steps.map((s, i) => `<div class="step ${at >= i ? 'on' : ''}">${labels[s]}</div>`).join('')}</div>
+        <table class="sum" style="margin-top:16px">
+          ${items.map((i) => `<tr><td>${esc(i.name)} × ${i.qty}</td><td>${egp(i.price_cents * i.qty)}</td></tr>`).join('')}
+          <tr><td>التوصيل</td><td>${egp(order.shipping_cents)}</td></tr>
+          ${order.discount_cents ? `<tr><td>خصم ${esc(order.coupon)}</td><td>-${egp(order.discount_cents)}</td></tr>` : ''}
+          <tr><td>الإجمالي</td><td>${egp(order.total_cents)}</td></tr>
+        </table>
+        <p class="desc">${esc(order.address || '')}</p></div>${footer()}`,
+      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } },
+    );
+  }
+
+  const productId = url.searchParams.get('p') || '';
+  if (productId) {
+    const p = products.find((x) => x.id === productId);
+    if (!p) return new Response('not found', { status: 404 });
+    const canonical = `${origin}/shop/${slug}?p=${p.id}`;
+    const jsonld = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: p.name,
+      description: p.description || `${p.name} من ${tenant.name}`,
+      sku: p.sku || p.id,
+      brand: { '@type': 'Brand', name: tenant.name },
+      offers: {
+        '@type': 'Offer',
+        price: (p.price_cents / 100).toFixed(2),
+        priceCurrency: 'EGP',
+        availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        url: canonical,
+      },
+    });
+    return new Response(
+      head(`${p.name} — ${tenant.name}`, (p.description || p.name).slice(0, 155), canonical, `<script type="application/ld+json">${jsonld}</script>`) + nav +
+        `<div class="wrap"><div class="crumbs"><a href="/shop/${slug}">المتجر</a> / ${esc(p.category)}</div>
+        <div class="product">
+          <div class="thumb">${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}">` : esc([...p.name][0] || '★')}</div>
+          <div>
+            <h1>${esc(p.name)}</h1>
+            <p class="price" style="font-size:24px">${egp(p.price_cents)}${p.compare_cents > p.price_cents ? `<span class="was">${egp(p.compare_cents)}</span>` : ''}</p>
+            <p class="stock ${p.stock ? '' : 'out'}">${p.stock ? `متاح (${p.stock} قطعة)` : 'خلص من المخزن'}</p>
+            <p class="desc">${esc(p.description || '')}</p>
+            <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap">
+              <a class="btn" href="/shop/${slug}#cart" ${p.stock ? '' : 'style="pointer-events:none;opacity:.4"'}>أضف للسلة</a>
+              <a class="btn light" href="/shop/${slug}">رجوع</a>
+            </div>
+            <p class="stock" style="margin-top:12px">التوصيل ٥٠ ج.م — مجاني فوق ١٠٠٠ ج.م · الدفع عند الاستلام</p>
+          </div>
+        </div></div>${footer()}`,
+      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60' } },
+    );
+  }
+
+  const q = (url.searchParams.get('q') || '').trim();
+  const cat = (url.searchParams.get('cat') || '').trim();
+  const shown = products.filter(
+    (p) => (!cat || p.category === cat) && (!q || `${p.name} ${p.description}`.toLowerCase().includes(q.toLowerCase())),
+  );
+  const jsonld = JSON.stringify({
     '@context': 'https://schema.org',
     '@graph': [
-      {
-        '@type': 'Store',
-        '@id': `${canonical}#store`,
-        name: tenant.name,
-        url: canonical,
-        telephone: wa ? `+${wa}` : undefined,
-        currenciesAccepted: 'EGP',
-        paymentAccepted: 'الدفع عند الاستلام',
-        areaServed: 'EG',
-        makesOffer: products.slice(0, 30).map((p) => ({
+      { '@type': 'Store', name: tenant.name, url: `${origin}/shop/${slug}`, currenciesAccepted: 'EGP', paymentAccepted: 'الدفع عند الاستلام' },
+      ...products.slice(0, 40).map((p) => ({
+        '@type': 'Product',
+        name: p.name,
+        offers: {
           '@type': 'Offer',
-          itemOffered: { '@type': 'Product', name: p.name },
           price: (p.price_cents / 100).toFixed(2),
           priceCurrency: 'EGP',
-          availability: 'https://schema.org/InStock',
-        })),
-      },
-      {
-        '@type': 'FAQPage',
-        mainEntity: [
-          { q: 'إزاي أطلب؟', a: 'اختار المنتجات من الصفحة، اكتب اسمك ورقمك، وأكد الطلب. هنكلمك لتأكيد التوصيل.' },
-          { q: 'الدفع إزاي؟', a: 'الدفع عند الاستلام نقدًا.' },
-          { q: 'التوصيل بياخد قد إيه؟', a: 'داخل القاهرة من يوم لعامين عمل، وباقي المحافظات ٣ أيام.' },
-          { q: 'أقدر أرجّع؟', a: 'الاسترجاع خلال ١٤ يوم لو المنتج زي ما وصلك.' },
-        ].map((f) => ({
-          '@type': 'Question',
-          name: f.q,
-          acceptedAnswer: { '@type': 'Answer', text: f.a },
-        })),
-      },
+          availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        },
+      })),
     ],
-  };
+  });
 
-  const cards = products.map((p, i) => `<article class="p">
-    ${sticker(p.name, i)}
-    <h3>${esc(p.name)}</h3>
-    <p class="price">${egp(p.price_cents)}</p>
-    <button data-id="${esc(p.id)}" data-name="${esc(p.name)}" data-price="${p.price_cents}">أضف للسلة</button>
-  </article>`).join('');
-
-  const faq = (jsonld['@graph'][1] as any).mainEntity
-    .map((f: any) => `<details><summary>${esc(f.name)}</summary><p>${esc(f.acceptedAnswer.text)}</p></details>`)
+  const cards = shown
+    .map(
+      (p) => `<article class="card">
+      <a class="thumb" href="/shop/${slug}?p=${p.id}">${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy">` : esc([...p.name][0] || '★')}</a>
+      <div class="body">
+        <a href="/shop/${slug}?p=${p.id}">${esc(p.name)}</a>
+        <span class="price">${egp(p.price_cents)}${p.compare_cents > p.price_cents ? `<span class="was">${egp(p.compare_cents)}</span>` : ''}</span>
+        <span class="stock ${p.stock ? '' : 'out'}">${p.stock ? `متاح ${p.stock}` : 'خلص'}</span>
+        <button class="btn light" data-id="${p.id}" data-name="${esc(p.name)}" data-price="${p.price_cents}" data-max="${p.stock}" ${p.stock ? '' : 'disabled'}>أضف للسلة</button>
+      </div></article>`,
+    )
     .join('');
 
-  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(tenant.name)} — متجر أونلاين بأسعار معلنة</title>
-<meta name="description" content="${esc(description)}">
-<link rel="canonical" href="${esc(canonical)}">
-<meta property="og:type" content="website">
-<meta property="og:title" content="${esc(tenant.name)}">
-<meta property="og:description" content="${esc(description)}">
-<meta property="og:url" content="${esc(canonical)}">
-<meta property="og:locale" content="ar_EG">
-<meta name="twitter:card" content="summary_large_image">
-${cheapest ? `<meta property="product:price:amount" content="${(cheapest / 100).toFixed(2)}"><meta property="product:price:currency" content="EGP">` : ''}
-<script type="application/ld+json">${JSON.stringify(jsonld)}</script>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
-<style>
-:root{--ink:#171512;--paper:#fff9ef;--pop:#ff5a36;--sun:#ffd166;--sky:#a0e7e5}
-*{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font-family:Cairo,sans-serif;line-height:1.75;padding:20px 0 96px;
-  background-image:radial-gradient(#ffe9c7 1.5px,transparent 1.5px);background-size:22px 22px}
-.wrap{width:min(900px,94vw);margin:0 auto}
-header.hero{background:#fff;border:3px solid var(--ink);border-radius:22px;box-shadow:8px 8px 0 var(--ink);padding:18px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-h1{font-size:clamp(22px,4.4vw,32px);margin:0;line-height:1.3}
-.badge{background:var(--sun);border:2px solid var(--ink);border-radius:999px;padding:3px 12px;font-size:12px;font-weight:700}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;margin-top:22px}
-.p{background:#fff;border:3px solid var(--ink);border-radius:20px;box-shadow:6px 6px 0 var(--ink);padding:14px;display:grid;gap:6px;justify-items:center;text-align:center}
-.p h3{font-size:15px;margin:4px 0 0}
-.price{font-weight:900;color:var(--pop);margin:0}
-.sticker{width:84px;height:84px;transform:rotate(-3deg)}
-button{font:inherit;font-weight:700;padding:10px 14px;border-radius:999px;border:2px solid var(--ink);background:var(--pop);color:#fff;cursor:pointer;box-shadow:3px 3px 0 var(--ink);transition:transform .08s}
-button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
-h2{font-size:19px;margin:30px 0 10px}
-details{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:10px 14px;margin-bottom:8px}
-summary{font-weight:700;cursor:pointer}
-.bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:3px solid var(--ink);padding:12px}
-.bar .wrap{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-input{font:inherit;padding:10px 12px;border:2px solid var(--ink);border-radius:12px;width:100%;background:#fff}
-form.checkout{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:center;width:100%}
-.done{background:#e8f5ec;border:3px solid var(--ink);border-radius:18px;padding:16px;margin-top:18px;box-shadow:6px 6px 0 var(--ink)}
-footer{margin-top:34px;font-size:12px;color:#6d675e}
-</style></head><body><div class="wrap">
-<header class="hero"><div><h1>${esc(tenant.name)}</h1>
-<p style="margin:4px 0 0">${products.length} منتج · الدفع عند الاستلام · توصيل القاهرة</p></div>
-<span class="badge">أسعار معلنة</span></header>
-<div class="grid">${cards || '<p>المتجر لسه فاضي.</p>'}</div>
-<h2>أسئلة الناس بتسألها</h2>${faq}
-<div id="done"></div>
-<footer>${esc(tenant.name)} — أسعار بالجنيه المصري، محدثة من لوحة صاحب النشاط.</footer>
-</div>
-<div class="bar"><div class="wrap">
-  <div id="cart">السلة فاضية</div>
-  <form class="checkout" id="co">
-    <input name="customer" placeholder="الاسم" required>
-    <input name="phone" placeholder="الموبايل" required>
-    <input name="address" placeholder="العنوان">
-    <button type="submit">تأكيد الطلب</button>
-  </form>
-</div></div>
-<script>
-const cart = {};
-const money = c => (c/100).toLocaleString('ar-EG') + ' ج.م';
-const render = () => {
-  const items = Object.values(cart);
-  const total = items.reduce((s,i) => s + i.price * i.qty, 0);
-  document.getElementById('cart').textContent = items.length
-    ? items.map(i => i.name + ' ×' + i.qty).join(' · ') + ' — ' + money(total)
-    : 'السلة فاضية';
-};
-document.querySelectorAll('.p button').forEach(b => b.onclick = () => {
-  const id = b.dataset.id;
-  cart[id] = cart[id] || { id, name: b.dataset.name, price: +b.dataset.price, qty: 0 };
-  cart[id].qty += 1;
-  render();
-});
-document.getElementById('co').onsubmit = async e => {
-  e.preventDefault();
-  const f = e.target;
-  const res = await fetch(location.pathname, { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ items: Object.values(cart).map(i => ({ id: i.id, qty: i.qty })), customer: f.customer.value, phone: f.phone.value, address: f.address.value }) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) { alert(data.error || 'حصلت مشكلة'); return; }
-  document.getElementById('done').innerHTML = '<div class="done"><b>تم استلام طلبك ✓</b><div>الكود ' + data.code + ' — ' + money(data.total) + '</div><div>هنكلمك لتأكيد التوصيل.</div></div>';
-  for (const k in cart) delete cart[k];
-  render();
-};
-render();
-</script></body></html>`;
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60' } });
+  return new Response(
+    head(
+      `${tenant.name} — متجر أونلاين`,
+      `${products.length} منتج بأسعار معلنة · توصيل لكل المحافظات · الدفع عند الاستلام.`,
+      `${origin}/shop/${slug}`,
+      `<script type="application/ld+json">${jsonld}</script>`,
+    ) +
+      nav +
+      `<div class="wrap"><div style="display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start" class="layout">
+        <div>
+          ${q ? `<p class="crumbs">نتايج البحث عن «${esc(q)}» — ${shown.length}</p>` : ''}
+          <div class="grid">${cards || '<p class="desc">مفيش منتجات مطابقة.</p>'}</div>
+        </div>
+        <aside class="cart" id="cart">
+          <h3 style="margin:0 0 8px">سلة الشراء</h3>
+          <div id="lines" class="desc" style="font-size:13px">السلة فاضية</div>
+          <table class="sum" style="margin-top:10px">
+            <tr><td>المجموع</td><td id="sub">0</td></tr>
+            <tr><td>الخصم</td><td id="dis">0</td></tr>
+            <tr><td>التوصيل</td><td id="ship">—</td></tr>
+            <tr><td>الإجمالي</td><td id="tot">0</td></tr>
+          </table>
+          <form class="check" id="co">
+            <input name="coupon" placeholder="كود خصم (اختياري)" style="text-transform:uppercase">
+            <input name="customer" placeholder="الاسم" required>
+            <input name="phone" placeholder="الموبايل" required>
+            <input name="address" placeholder="العنوان" required>
+            <div class="row2"><input name="city" placeholder="المدينة"><input name="note" placeholder="ملاحظة"></div>
+            <button class="btn" type="submit" id="pay">تأكيد الطلب — دفع عند الاستلام</button>
+          </form>
+          <p class="stock" id="msg" style="margin:8px 0 0"></p>
+        </aside>
+      </div></div>
+      <div id="toast" class="toast"></div>
+      <script>
+      const SLUG=${JSON.stringify(slug)}, KEY='cart_'+SLUG;
+      const money=c=>(c/100).toLocaleString('ar-EG')+' ج.م';
+      let cart=JSON.parse(localStorage.getItem(KEY)||'{}');
+      const save=()=>localStorage.setItem(KEY,JSON.stringify(cart));
+      const toast=t=>{const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1600)};
+      const items=()=>Object.values(cart).map(i=>({id:i.id,qty:i.qty}));
+      async function quote(){
+        if(!items().length){
+          document.getElementById('lines').textContent='السلة فاضية';
+          document.getElementById('sub').textContent='0';document.getElementById('dis').textContent='0';
+          document.getElementById('ship').textContent='—';document.getElementById('tot').textContent='0';
+          return;
+        }
+        const r=await fetch(location.pathname,{method:'POST',headers:{'content-type':'application/json'},
+          body:JSON.stringify({action:'quote',items:items(),coupon:document.querySelector('[name=coupon]').value})});
+        const d=await r.json();
+        document.getElementById('lines').innerHTML=Object.values(cart).map(i=>'<div class="cartline"><span>'+i.name+' ×'+i.qty+'</span><span>'+money(i.price*i.qty)+' <button data-del="'+i.id+'" style="border:0;background:none;color:#a32626">×</button></span></div>').join('');
+        document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{delete cart[b.dataset.del];save();quote()});
+        document.getElementById('sub').textContent=money(d.subtotal);
+        document.getElementById('dis').textContent=d.discount?'-'+money(d.discount):'0';
+        document.getElementById('ship').textContent=money(d.shipping);
+        document.getElementById('tot').textContent=money(d.total);
+        document.getElementById('msg').textContent=d.coupon_error||'';
+      }
+      document.querySelectorAll('.card button').forEach(b=>b.onclick=()=>{
+        const id=b.dataset.id,max=+b.dataset.max||0,cur=cart[id]?cart[id].qty:0;
+        if(cur>=max){toast('الكمية المتاحة '+max);return}
+        cart[id]={id,name:b.dataset.name,price:+b.dataset.price,qty:cur+1};
+        save();quote();toast('اتضاف للسلة ✓');
+      });
+      document.querySelector('[name=coupon]').onblur=quote;
+      document.getElementById('co').onsubmit=async e=>{
+        e.preventDefault();const f=e.target,btn=document.getElementById('pay');
+        btn.disabled=true;btn.textContent='بيتسجل…';
+        const r=await fetch(location.pathname,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({
+          items:items(),customer:f.customer.value,phone:f.phone.value,address:f.address.value,
+          city:f.city.value,note:f.note.value,coupon:f.coupon.value})});
+        const d=await r.json();
+        if(!r.ok){document.getElementById('msg').textContent=d.error||'حصلت مشكلة';btn.disabled=false;btn.textContent='تأكيد الطلب — دفع عند الاستلام';return}
+        localStorage.removeItem(KEY);cart={};
+        location.href='/shop/'+SLUG+'?order='+d.code;
+      };
+      quote();
+      </script>${footer()}`,
+    { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=30' } },
+  );
 };
