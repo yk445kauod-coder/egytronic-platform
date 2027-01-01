@@ -23,6 +23,9 @@ export default function Menu() {
   const [err, setErr] = useState("");
   const [made, setMade] = useState<any>(null);
   const [template, setTemplate] = useState("menu");
+  const [storeSlug, setStoreSlug] = useState("");
+  const [storeMsg, setStoreMsg] = useState("");
+  const [storeBusy, setStoreBusy] = useState(false);
 
   const busy = step === "ocr" || step === "parse" || step === "ai";
 
@@ -64,6 +67,22 @@ export default function Menu() {
     } catch (e) {
       setErr((e as Error).message);
       setStep("idle");
+    }
+  };
+
+  const store = async () => {
+    if (!items?.length || storeBusy) return;
+    setStoreBusy(true);
+    setErr("");
+    setStoreMsg("");
+    try {
+      const res: any = await api.publishMenu(storeSlug.trim(), items.map((i) => ({ name: i.name, price: i.price })), "المنيو");
+      setStoreMsg(`اتضاف ${res.added} · اتحدّث ${res.updated} · اتجاهل ${res.skipped}`);
+      setMade({ ...(made || {}), url: res.shop });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setStoreBusy(false);
     }
   };
 
@@ -120,6 +139,17 @@ export default function Menu() {
               ))}
             </tbody>
           </table>
+          <div className="build-actions" style={{ marginBottom: 8 }}>
+            <input
+              value={storeSlug}
+              onChange={(e) => setStoreSlug(e.target.value)}
+              placeholder="رابط النشاط (slug) — مثال: site-a739"
+            />
+            <button className="btn" onClick={store} disabled={storeBusy || !storeSlug.trim()}>
+              انشر في المتجر
+            </button>
+            {storeMsg ? <span className="sub">{storeMsg}</span> : null}
+          </div>
           <div className="build-actions">
             <select value={template} onChange={(e) => setTemplate(e.target.value)}>
               <option value="menu">قالب منيو</option>

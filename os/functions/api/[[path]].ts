@@ -73,6 +73,7 @@ const routes: [string, string, Handler][] = [
   ['GET', 'templates', catalog.listTemplates],
   ['GET', 'products', catalog.listProducts],
   ['POST', 'publish', catalog.publish],
+  ['POST', 'menu/publish', catalog.publishMenu],
   ['GET', 'memory', catalog.listMemory],
   ['POST', 'memory', catalog.saveMemory],
 

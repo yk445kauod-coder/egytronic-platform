@@ -92,6 +92,8 @@ export const api = {
     return get(`templates${qs ? `?${qs}` : ""}`);
   },
   products: (q = "") => get(`products${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  publishMenu: (slug: string, items: unknown[], category?: string) =>
+    post("menu/publish", { slug, items, category }),
 
   chat: (message: string, conversation_id = "main") => post("chat", { message, conversation_id }),
   messages: (conversation = "main") => get(`messages?conversation=${conversation}`),

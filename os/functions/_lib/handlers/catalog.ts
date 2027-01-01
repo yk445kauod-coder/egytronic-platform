@@ -161,3 +161,41 @@ export async function saveMemory({ request, env }: Ctx) {
   await audit(env, { action: 'memory.saved', resource_type: 'memory', resource_id: str(b.path, 200) });
   return json({ ok: true }, 201);
 }
+
+/** Turn a parsed menu into real products, so the shop and the menu agree.
+ *  Names match case-sensitively on purpose: two items with the same name in a
+ *  menu are the same product with a new price. */
+export async function publishMenu({ request, env }: Ctx) {
+  const b = (await request.json().catch(() => ({}))) as any;
+  const slug = str(b.slug, 60).trim();
+  if (!slug) return fail('slug required', 422);
+  const tenant = await first<any>(env, `SELECT * FROM bk_tenants WHERE slug=?`, slug);
+  if (!tenant) return fail('مفيش نشاط بالرابط ده', 404);
+
+  let added = 0;
+  let updated = 0;
+  let skipped = 0;
+  for (const it of (Array.isArray(b.items) ? b.items : []).slice(0, 200)) {
+    const name = String(it?.name || '').trim().slice(0, 80);
+    const price = Number.parseFloat(String(it?.price ?? '').replace(/[^\d.]/g, ''));
+    if (!name || !Number.isFinite(price) || price <= 0) {
+      skipped += 1;
+      continue;
+    }
+    const cents = Math.round(price * 100);
+    const existing = await first<any>(env, `SELECT id FROM sh_products WHERE tenant_id=? AND name=?`, tenant.id, name);
+    if (existing) {
+      await run(env, `UPDATE sh_products SET price_cents=?, active=1 WHERE id=? AND tenant_id=?`, cents, existing.id, tenant.id);
+      updated += 1;
+      continue;
+    }
+    await run(
+      env,
+      `INSERT INTO sh_products (id, tenant_id, name, price_cents, stock, category) VALUES (?,?,?,?,?,?)`,
+      id('pr'), tenant.id, name, cents, 10, str(b.category || 'المنيو', 40),
+    );
+    added += 1;
+  }
+  await audit(env, { action: 'menu.published', resource_type: 'tenant', resource_id: tenant.id, detail: { added, updated, skipped } });
+  return json({ ok: true, added, updated, skipped, shop: `/shop/${slug}` });
+}
