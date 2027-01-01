@@ -47,6 +47,8 @@ async function dashboard(env: Env, s: any, slug: string, note = '') {
   const services = await all<any>(env, `SELECT * FROM bk_services WHERE tenant_id=? ORDER BY sort`, t);
   const orders = await all<any>(env, `SELECT * FROM sh_orders WHERE tenant_id=? ORDER BY created_at DESC LIMIT 20`, t);
   const products = await all<any>(env, `SELECT * FROM sh_products WHERE tenant_id=? ORDER BY name LIMIT 30`, t);
+  const variants = await all<any>(env, `SELECT * FROM sh_variants WHERE tenant_id=? ORDER BY sort, name`, t);
+  const coupons = await all<any>(env, `SELECT * FROM sh_coupons WHERE tenant_id=? ORDER BY created_at DESC LIMIT 50`, t);
   const money = await first<any>(env, `SELECT SUM(CASE WHEN status IN ('confirmed','done') THEN price_cents ELSE 0 END) AS earned, SUM(CASE WHEN status='pending' THEN price_cents ELSE 0 END) AS pending FROM bk_bookings WHERE tenant_id=?`, t);
   const shop = await first<any>(env, `SELECT COUNT(*) AS n, SUM(CASE WHEN status='paid' THEN total_cents ELSE 0 END) AS paid FROM sh_orders WHERE tenant_id=?`, t);
 
@@ -91,7 +93,11 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
   <input name="name" placeholder="خدمة جديدة" style="max-width:230px"><input name="price" placeholder="السعر" inputmode="decimal" style="max-width:110px">
   <button class="light">إضافة</button></form>
 <h2>منتجات المتجر</h2>
-<table><tr><th>المنتج</th><th>السعر</th><th>صورة</th><th></th></tr>${products.map((x: any) => `<tr><td>${esc(x.name)}</td><td>${egp(x.price_cents)}</td>
+<table><tr><th>المنتج</th><th>السعر</th><th>الأنواع</th><th>صورة</th><th></th></tr>${products.map((x: any) => `<tr><td>${esc(x.name)}</td><td>${egp(x.price_cents)}</td>
+  <td>${variants.filter((v: any) => v.product_id === x.id).map((v: any) => `<span class="tag">${esc(v.name)}${Number(v.extra_cents) ? ` ${Number(v.extra_cents) > 0 ? '+' : '−'}${egp(Math.abs(Number(v.extra_cents)))}` : ''} <form method="post" style="display:inline"><input type="hidden" name="action" value="variant_del"><input type="hidden" name="id" value="${esc(v.id)}"><button class="ghost" style="padding:0 5px;border:0">×</button></form></span>`).join(' ') || '<span class="muted">—</span>'}
+    <form method="post" class="f" style="margin-top:5px"><input type="hidden" name="action" value="variant_add"><input type="hidden" name="product_id" value="${esc(x.id)}">
+      <input name="name" placeholder="مقاس/لون" style="max-width:105px"><input name="extra" placeholder="+ج.م" inputmode="decimal" style="max-width:70px">
+      <button class="light">+</button></form></td>
   <td>${x.image_url ? `<img src="${esc(x.image_url)}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px">` : '—'}
       <form method="post" enctype="multipart/form-data" style="display:inline-flex;gap:4px;align-items:center">
         <input type="hidden" name="action" value="product_image"><input type="hidden" name="id" value="${esc(x.id)}">
@@ -102,6 +108,23 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
 <form method="post" class="row" style="margin-top:9px"><input type="hidden" name="action" value="product_add">
   <input name="name" placeholder="منتج جديد" style="max-width:230px"><input name="price" placeholder="السعر" inputmode="decimal" style="max-width:110px">
   <button class="light">إضافة</button></form>
+
+<h2>الكوبونات</h2>
+<table><tr><th>الكود</th><th>الخصم</th><th>الحد الأدنى</th><th>استخدام</th><th>الحالة</th><th></th></tr>${
+  coupons.map((c: any) => `<tr><td><b>${esc(c.code)}</b></td>
+    <td>${c.kind === 'percent' ? `${c.value}%` : egp(c.value)}</td>
+    <td>${egp(c.min_total_cents)}</td>
+    <td>${c.used}/${c.max_uses}</td>
+    <td><span class="tag ${c.active ? 'confirmed' : 'cancelled'}">${c.active ? 'شغال' : 'موقوف'}</span></td>
+    <td><form method="post"><input type="hidden" name="action" value="coupon_toggle"><input type="hidden" name="id" value="${esc(c.id)}">
+      <button class="ghost">${c.active ? 'إيقاف' : 'تشغيل'}</button></form></td></tr>`).join('') || '<tr><td colspan="6" class="muted">مفيش كوبونات.</td></tr>'}</table>
+<form method="post" class="row" style="margin-top:9px"><input type="hidden" name="action" value="coupon_add">
+  <input name="code" placeholder="الكود" style="max-width:140px;text-transform:uppercase">
+  <select name="kind" style="padding:8px;border:1px solid #d8d2c7;border-radius:8px"><option value="percent">%</option><option value="fixed">جنيه</option></select>
+  <input name="value" placeholder="القيمة" inputmode="decimal" style="max-width:90px">
+  <input name="min" placeholder="أقل مبلغ" inputmode="decimal" style="max-width:100px">
+  <input name="max_uses" placeholder="عدد مرات" inputmode="numeric" style="max-width:95px">
+  <button class="light">إضافة كوبون</button></form>
 
 <h2>طلبات المتجر</h2>
 <table><tr><th>الكود</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th></th></tr>${oRows || '<tr><td colspan="5" class="muted">مفيش طلبات.</td></tr>'}</table>`);
@@ -192,6 +215,42 @@ export const onRequest = async (context: any): Promise<Response> => {
 
     if (action === 'product_off') {
       await run(env, `UPDATE sh_products SET active=0 WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
+      return back();
+    }
+    if (action === 'variant_add') {
+      const pid = String(form.get('product_id') || '');
+      const name = String(form.get('name') || '').trim().slice(0, 40);
+      if (!name) return back('اكتب اسم النوع');
+      const owned = await first<any>(env, `SELECT id FROM sh_products WHERE id=? AND tenant_id=?`, pid, t);
+      if (!owned) return back('المنتج ده مش بتاعك');
+      const extra = Math.round((Number.parseFloat(String(form.get('extra') || '').replace(/[^\d.]/g, '')) || 0) * 100);
+      const count = await first<any>(env, `SELECT COUNT(*) AS n FROM sh_variants WHERE product_id=?`, pid);
+      await run(env, `INSERT INTO sh_variants (id, tenant_id, product_id, name, extra_cents, sort) VALUES (?,?,?,?,?,?)`,
+        id('vr'), t, owned.id, name, Math.max(0, extra), count?.n || 0);
+      return back('اتضاف النوع');
+    }
+    if (action === 'variant_del') {
+      await run(env, `UPDATE sh_variants SET active=0 WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
+      return back();
+    }
+    if (action === 'coupon_add') {
+      const code = String(form.get('code') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+      if (code.length < 3) return back('الكود قصير — ٣ حروف على الأقل');
+      const kind = String(form.get('kind') || 'percent') === 'fixed' ? 'fixed' : 'percent';
+      const raw = Number.parseFloat(String(form.get('value') || '').replace(/[^\d.]/g, '')) || 0;
+      if (raw <= 0) return back('قيمة الخصم لازم تكون أكبر من صفر');
+      if (kind === 'percent' && raw > 90) return back('النسبة أكبر من ٩٠٪');
+      const value = kind === 'percent' ? Math.round(raw) : Math.round(raw * 100);
+      const min = Math.round((Number.parseFloat(String(form.get('min') || '').replace(/[^\d.]/g, '')) || 0) * 100);
+      const maxUses = Math.max(1, Math.min(100000, Number.parseInt(String(form.get('max_uses') || '100'), 10) || 100));
+      const dup = await first<any>(env, `SELECT id FROM sh_coupons WHERE tenant_id=? AND code=?`, t, code);
+      if (dup) return back('الكود مستخدم بالفعل');
+      await run(env, `INSERT INTO sh_coupons (id, tenant_id, code, kind, value, min_total_cents, max_uses) VALUES (?,?,?,?,?,?,?)`,
+        id('cp'), t, code, kind, value, Math.max(0, min), maxUses);
+      return back(`الكوبون ${code} جاهز`);
+    }
+    if (action === 'coupon_toggle') {
+      await run(env, `UPDATE sh_coupons SET active=1-active WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
       return back();
     }
     if (action === 'order') {

@@ -7,15 +7,20 @@ const egp = (c: number) => `${(c / 100).toLocaleString('ar-EG')} ج.م`;
 
 async function priceCart(env: Env, tenantId: string, wanted: any[], code: string) {
   const products = await all<any>(env, `SELECT * FROM sh_products WHERE tenant_id=? AND active=1`, tenantId);
-  const lines: { product: any; qty: number }[] = [];
+  const variants = await all<any>(env, `SELECT * FROM sh_variants WHERE tenant_id=? AND active=1`, tenantId);
+  // The price comes from here, never from the browser: a variant is matched
+  // against the product it belongs to, and an unknown one is simply ignored.
+  const lines: { product: any; variant: any; qty: number; unit: number; name: string }[] = [];
   for (const w of (Array.isArray(wanted) ? wanted : []).slice(0, 40)) {
     const p = products.find((x) => x.id === String(w.id));
     if (!p) continue;
+    const v = w.variant ? variants.find((x) => x.id === String(w.variant) && x.product_id === p.id) : null;
     const qty = Math.max(1, Math.min(Number(p.stock) || 0, Number.parseInt(String(w.qty || 1), 10) || 1));
     if (!qty) continue;
-    lines.push({ product: p, qty });
+    const unit = p.price_cents + (v ? Number(v.extra_cents) || 0 : 0);
+    lines.push({ product: p, variant: v, qty, unit, name: v ? `${p.name} — ${v.name}` : p.name });
   }
-  const subtotal = lines.reduce((s, l) => s + l.product.price_cents * l.qty, 0);
+  const subtotal = lines.reduce((s, l) => s + l.unit * l.qty, 0);
   const settings =
     (await first<any>(env, `SELECT * FROM sh_settings WHERE tenant_id=?`, tenantId)) ||
     { shipping_cents: 5000, free_over_cents: 100000 };
@@ -46,6 +51,7 @@ export const onRequest = async (context: any): Promise<Response> => {
   const origin = url.origin;
 
   const products = await all<any>(env, `SELECT * FROM sh_products WHERE tenant_id=? AND active=1 ORDER BY category, name`, tenant.id);
+  const variants = await all<any>(env, `SELECT * FROM sh_variants WHERE tenant_id=? AND active=1 ORDER BY sort, name`, tenant.id);
   const categories = [...new Set(products.map((p) => p.category || 'عام'))];
 
   if (context.request.method === 'POST') {
@@ -60,7 +66,7 @@ export const onRequest = async (context: any): Promise<Response> => {
         total: q.total,
         coupon: q.coupon ? { code: q.coupon.code } : null,
         coupon_error: b.coupon && !q.coupon ? 'الكوبون مش صالح أو لسه مكملش الحد' : '',
-        lines: q.lines.map((l) => ({ id: l.product.id, qty: l.qty })),
+        lines: q.lines.map((l) => ({ id: l.product.id, variant: l.variant ? l.variant.id : '', qty: l.qty })),
       });
     }
 
@@ -87,8 +93,8 @@ export const onRequest = async (context: any): Promise<Response> => {
       q.subtotal, q.discount, q.shipping, q.coupon ? q.coupon.code : '', 'cod', note,
     );
     for (const line of q.lines) {
-      await run(env, `INSERT INTO sh_order_items (id, order_id, product_id, name, price_cents, qty) VALUES (?,?,?,?,?,?)`,
-        id('oi'), orderId, line.product.id, line.product.name, line.product.price_cents, line.qty);
+      await run(env, `INSERT INTO sh_order_items (id, order_id, product_id, name, price_cents, qty, variant) VALUES (?,?,?,?,?,?,?)`,
+        id('oi'), orderId, line.product.id, line.name, line.unit, line.qty, line.variant ? line.variant.name : '');
       await run(env, `UPDATE sh_products SET stock=MAX(0, stock-?) WHERE id=?`, line.qty, line.product.id);
     }
     if (q.coupon) await run(env, `UPDATE sh_coupons SET used=used+1 WHERE id=?`, q.coupon.id);
@@ -223,7 +229,12 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
             <p class="stock ${p.stock ? '' : 'out'}">${p.stock ? `متاح (${p.stock} قطعة)` : 'خلص من المخزن'}</p>
             <p class="desc">${esc(p.description || '')}</p>
             <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap">
-              <a class="btn" href="/shop/${slug}#cart" ${p.stock ? '' : 'style="pointer-events:none;opacity:.4"'}>أضف للسلة</a>
+              ${[
+                `<button class="btn" data-id="${p.id}" data-variant="" data-name="${esc(p.name)}" data-price="${p.price_cents}" data-max="${p.stock}" ${p.stock ? '' : 'disabled'}>أضف للسلة — ${egp(p.price_cents)}</button>`,
+                ...variants.filter((v: any) => v.product_id === p.id).map((v: any) =>
+                  `<button class="btn light" data-id="${p.id}" data-variant="${esc(v.id)}" data-name="${esc(`${p.name} — ${v.name}`)}" data-price="${p.price_cents + Number(v.extra_cents || 0)}" data-max="${p.stock}" ${p.stock ? '' : 'disabled'}>${esc(v.name)} ${Number(v.extra_cents) ? `${Number(v.extra_cents) > 0 ? '+' : '−'}${egp(Math.abs(Number(v.extra_cents)))}` : ''}</button>`),
+              ].join('')}
+              <a class="btn light" href="/shop/${slug}#cart">السلة</a>
               <a class="btn light" href="/shop/${slug}">رجوع</a>
             </div>
             <p class="stock" style="margin-top:12px">التوصيل ٥٠ ج.م — مجاني فوق ١٠٠٠ ج.م · الدفع عند الاستلام</p>
@@ -261,9 +272,13 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
       <a class="thumb" href="/shop/${slug}?p=${p.id}">${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy">` : esc([...p.name][0] || '★')}</a>
       <div class="body">
         <a href="/shop/${slug}?p=${p.id}">${esc(p.name)}</a>
-        <span class="price">${egp(p.price_cents)}${p.compare_cents > p.price_cents ? `<span class="was">${egp(p.compare_cents)}</span>` : ''}</span>
-        <span class="stock ${p.stock ? '' : 'out'}">${p.stock ? `متاح ${p.stock}` : 'خلص'}</span>
-        <button class="btn light" data-id="${p.id}" data-name="${esc(p.name)}" data-price="${p.price_cents}" data-max="${p.stock}" ${p.stock ? '' : 'disabled'}>أضف للسلة</button>
+        <span class="price">${(() => {
+          const vs = variants.filter((v: any) => v.product_id === p.id);
+          const from = vs.length ? Math.min(...vs.map((v: any) => p.price_cents + Number(v.extra_cents || 0))) : p.price_cents;
+          return `${vs.length ? 'من ' : ''}${egp(Math.min(from, p.price_cents))}${p.compare_cents > p.price_cents ? `<span class="was">${egp(p.compare_cents)}</span>` : ''}`;
+        })()}</span>
+        <span class="stock ${p.stock ? '' : 'out'}">${p.stock ? `متاح ${p.stock}` : 'خلص'}${variants.some((v: any) => v.product_id === p.id) ? ` · ${variants.filter((v: any) => v.product_id === p.id).length} نوع` : ''}</span>
+        <button class="btn light" data-id="${p.id}" data-variant="" data-name="${esc(p.name)}" data-price="${p.price_cents}" data-max="${p.stock}" ${p.stock ? '' : 'disabled'}>أضف للسلة</button>
       </div></article>`,
     )
     .join('');
@@ -308,7 +323,8 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
       let cart=JSON.parse(localStorage.getItem(KEY)||'{}');
       const save=()=>localStorage.setItem(KEY,JSON.stringify(cart));
       const toast=t=>{const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1600)};
-      const items=()=>Object.values(cart).map(i=>({id:i.id,qty:i.qty}));
+      const items=()=>Object.values(cart).map(i=>({id:i.id,variant:i.variant||'',qty:i.qty}));
+      const k=i=>i.id+'|'+(i.variant||'');
       async function quote(){
         if(!items().length){
           document.getElementById('lines').textContent='السلة فاضية';
@@ -319,7 +335,7 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
         const r=await fetch(location.pathname,{method:'POST',headers:{'content-type':'application/json'},
           body:JSON.stringify({action:'quote',items:items(),coupon:document.querySelector('[name=coupon]').value})});
         const d=await r.json();
-        document.getElementById('lines').innerHTML=Object.values(cart).map(i=>'<div class="cartline"><span>'+i.name+' ×'+i.qty+'</span><span>'+money(i.price*i.qty)+' <button data-del="'+i.id+'" style="border:0;background:none;color:#a32626">×</button></span></div>').join('');
+        document.getElementById('lines').innerHTML=Object.values(cart).map(i=>'<div class="cartline"><span>'+i.name+' ×'+i.qty+'</span><span>'+money(i.price*i.qty)+' <button data-del="'+k(i)+'" style="border:0;background:none;color:#a32626">×</button></span></div>').join('');
         document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{delete cart[b.dataset.del];save();quote()});
         document.getElementById('sub').textContent=money(d.subtotal);
         document.getElementById('dis').textContent=d.discount?'-'+money(d.discount):'0';
@@ -327,10 +343,11 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
         document.getElementById('tot').textContent=money(d.total);
         document.getElementById('msg').textContent=d.coupon_error||'';
       }
-      document.querySelectorAll('.card button').forEach(b=>b.onclick=()=>{
-        const id=b.dataset.id,max=+b.dataset.max||0,cur=cart[id]?cart[id].qty:0;
+      document.querySelectorAll('button[data-price]').forEach(b=>b.onclick=()=>{
+        const id=b.dataset.id,variant=b.dataset.variant||'',max=+b.dataset.max||0;
+        const key=k({id,variant}),cur=cart[key]?cart[key].qty:0;
         if(cur>=max){toast('الكمية المتاحة '+max);return}
-        cart[id]={id,name:b.dataset.name,price:+b.dataset.price,qty:cur+1};
+        cart[key]={id,variant,name:b.dataset.name,price:+b.dataset.price,qty:cur+1};
         save();quote();toast('اتضاف للسلة ✓');
       });
       document.querySelector('[name=coupon]').onblur=quote;
