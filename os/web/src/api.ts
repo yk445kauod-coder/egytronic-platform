@@ -105,7 +105,7 @@ export const api = {
   bookings: (date?: string, to?: string) => get(`bookings?tenant=maadi-dental${date ? `&date=${date}` : ""}${to ? `&to=${to}` : ""}`),
   setBookingStatus: (id: string, status: string) => patch(`bookings/${id}`, { status }),
   invoice: (month?: string) => get(`invoice?tenant=maadi-dental${month ? `&month=${month}` : ""}`),
-  buildSite: (brief: string, template?: string) => post("sites", { brief, template }),
+  buildSite: (brief: string, template?: string, source_url?: string) => post("sites", { brief, template, source_url }),
   council: () => get("council"),
   convene: (brief: string) => post("council", { brief }),
   approveCouncil: (id: string) => post(`council/${id}/approve`, {}),

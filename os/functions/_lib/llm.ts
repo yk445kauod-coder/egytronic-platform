@@ -244,3 +244,47 @@ export async function probe(env: Env): Promise<{ provider: string; ok: boolean; 
   }
   return results;
 }
+
+// Gemini reads PDFs and images natively, so a menu that only exists as a scan or
+// a PDF does not need a parser: the bytes go straight in and text comes back.
+export async function geminiInline(
+  env: Env,
+  mime: string,
+  base64: string,
+  prompt: string,
+): Promise<{ text: string; model: string }> {
+  const key = env.GEMINI_API_KEY;
+  if (!key) throw new Error('no GEMINI_API_KEY');
+  const errors: string[] = [];
+  for (const model of GEMINI_MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+    const body = {
+      contents: [
+        {
+          parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: base64 } }],
+        },
+      ],
+      generationConfig: { temperature: 0.2 },
+    };
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const detail = (await res.text()).slice(0, 160);
+        errors.push(`${model}: ${res.status} ${detail}`);
+        if (/404|not found|no longer available/i.test(detail)) continue;
+        continue;
+      }
+      const data: any = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join('') || '';
+      if (text.trim()) return { text, model };
+      errors.push(`${model}: empty`);
+    } catch (e) {
+      errors.push(`${model}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  throw new Error(`gemini inline failed: ${errors.join(' | ')}`);
+}

@@ -1,12 +1,26 @@
 import { json, fail, str, now } from '../http';
 import { all, run, audit } from '../db';
 import { buildSite } from '../site_builder';
+import { ingest } from '../ingest';
 import type { Ctx } from './system';
 
 export async function build({ request, env }: Ctx) {
   const b = (await request.json().catch(() => ({}))) as any;
-  const brief = str(b.brief || '', 4000).trim();
-  if (!brief) return fail('brief required', 422);
+  let brief = str(b.brief || '', 4000).trim();
+  let source: any = null;
+
+  // A menu that already exists as a link, a PDF, an image or a sheet is the
+  // normal case; retyping it is the exception.
+  if (!brief && b.source_url) {
+    try {
+      const got = await ingest(env, str(b.source_url, 500));
+      source = { kind: got.kind, url: got.source, bytes: got.bytes };
+      brief = `المحتوى ده من مصدر العميل (${got.kind}). استخرج منه الخدمات والأسعار كما هي:\n\n${got.text}`;
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : String(e), 422, 'ingest_failed');
+    }
+  }
+  if (!brief) return fail('brief or source_url required', 422);
   const started = Date.now();
   try {
     const template = ['prices', 'menu', 'booking'].includes(String(b.template)) ? (String(b.template) as any) : undefined;
@@ -18,7 +32,7 @@ export async function build({ request, env }: Ctx) {
       resource_id: site.site_id,
       detail: { slug: site.slug, bytes: site.bytes, ms: Date.now() - started },
     });
-    return json({ ok: true, ...site, ms: Date.now() - started }, 201);
+    return json({ ok: true, ...site, source, ms: Date.now() - started }, 201);
   } catch (e) {
     return fail(e instanceof Error ? e.message : String(e), 502, 'build_failed');
   }

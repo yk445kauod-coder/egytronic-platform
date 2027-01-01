@@ -9,6 +9,7 @@ export default function Build() {
   const ar = locale === "ar";
   const [brief, setBrief] = useState("");
   const [template, setTemplate] = useState("prices");
+  const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [made, setMade] = useState<{ url: string; title: string; bytes: number; ms: number; theme: string } | null>(null);
@@ -32,7 +33,7 @@ export default function Build() {
     setErr("");
     setMade(null);
     try {
-      const res: any = await api.buildSite(brief.trim(), template);
+      const res: any = await api.buildSite(brief.trim(), template, link.trim() || undefined);
       setMade({ url: res.url, title: res.title, bytes: res.bytes, ms: res.ms, theme: res.theme });
       await load();
     } catch (e) {
@@ -58,6 +59,12 @@ export default function Build() {
         onChange={(e) => setBrief(e.target.value)}
         placeholder={ar ? "مثال: مغسلة سيارات في المهندسين. غسيل خارجي 80، داخلي 250، تلميع 900. واتساب 201000000000." : "e.g. car wash, services and prices, WhatsApp number"}
       />
+      <input
+        className="build-input"
+        value={link}
+        onChange={(e) => setLink(e.target.value)}
+        placeholder={ar ? "أو الصق لينك المنيو: صفحة / PDF / صورة / CSV / Google Drive" : "or paste a menu link: page, PDF, image, CSV, Drive"}
+      />
       <div className="build-templates">
         {[
           ["prices", ar ? "أسعار وخدمات" : "prices"],
@@ -75,7 +82,7 @@ export default function Build() {
         ))}
       </div>
       <div className="build-actions">
-        <button className="btn primary" onClick={build} disabled={busy || !brief.trim()}>
+        <button className="btn primary" onClick={build} disabled={busy || (!brief.trim() && !link.trim())}>
           {busy ? (ar ? "بيبني…" : "building…") : ar ? "ابنِ وانشر" : "Build and publish"}
         </button>
       </div>

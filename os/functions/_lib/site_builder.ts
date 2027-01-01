@@ -9,6 +9,7 @@ export type SiteContent = {
   cta: string;
   phone?: string;
   theme?: string;
+  image_prompt?: string;
   items: { name: string; price: string; note: string }[];
   steps: { title: string; text: string }[];
   faq: { q: string; a: string }[];
@@ -20,7 +21,8 @@ const SYSTEM = `أنت كاتب محتوى عربي لمشاريع صغيرة ف
  "items":[{"name":"خدمة","price":"السعر","note":"سطر توضيحي"}],
  "steps":[{"title":"خطوة","text":"سطر"}],
  "faq":[{"q":"سؤال","a":"جواب"}],
- "theme":"واحد من: night-orange, cream-serif, navy-mint, sand-clay, mono-ink, forest, plum, sky"}
+ "theme":"واحد من: night-orange, cream-serif, navy-mint, sand-clay, mono-ink, forest, plum, sky",
+ "image_prompt":"8 كلمات إنجليزي تصف صورة فوتوغرافية للمكان أو المنتج، بدون ناس وبدون نص"}
 قواعد: اختر theme حسب نوع النشاط (مطعم/مخبز=cream-serif أو sand-clay، عيادة/خدمة منزلية=sky أو navy-mint، تقني/استوديو=night-orange أو mono-ink، صحة/طبيعة=forest، جمال/فخم=plum). من 4 إلى 6 خدمات، 3 خطوات، 4 أسئلة. لو البريف مش محدد الأسعار اكتب "حسب الطلب" بدل ما تخترع رقم. لا تكتب أي رقم هاتف غير موجود في البريف.`;
 
 function esc(value: string): string {
@@ -128,6 +130,16 @@ export function renderSite(c: SiteContent, variant: Variant = 'prices', themeNam
   const steps = `<section><h2>إزاي تبدأ؟</h2><div class="grid">${stepCards(c)}</div></section>`;
   const faq = `<section><h2>أسئلة شائعة</h2>${faqList(c)}</section>`;
 
+  // Pollinations renders a still from a prompt with no key and no cost; a heavy
+  // 3D scene would cost the phone more than the page is worth.
+  // The model writes the scene in English; a literal Arabic title in the prompt
+  // produced random fantasy art. The scene description is what actually works.
+  const scene = (c.image_prompt || '').trim() || 'small business storefront interior';
+  const imagePrompt = encodeURIComponent(
+    `${scene}, professional photograph, natural light, shallow depth of field, no people, no text`,
+  );
+  const heroImage = `https://image.pollinations.ai/prompt/${imagePrompt}?width=1200&height=700&nologo=true&seed=7`;
+
   const body =
     variant === 'menu'
       ? `${hero}${services}${faq}${steps}`
@@ -159,7 +171,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .brand i{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--accent);margin-inline-end:8px}
 .btn{background:var(--accent);color:var(--on-accent);text-decoration:none;font-weight:700;padding:11px 20px;border-radius:var(--radius);display:inline-block;border:${t.border} var(--accent)}
 .btn--lg{padding:15px 34px;font-size:18px}
-.hero{padding:56px 0 40px;display:grid;gap:20px}
+.hero-art{height:clamp(180px,32vw,340px);border-radius:var(--radius);margin-top:18px;background-size:cover;background-position:center;border:${t.border} var(--line);box-shadow:var(--shadow)}
+.hero{padding:40px 0 32px;display:grid;gap:20px}
 .hero--compact{padding:44px 0 28px}
 .hero--big{padding:80px 0 56px;text-align:center;justify-items:center}
 .kicker{color:var(--accent);font-weight:700;margin:0;font-size:14px;letter-spacing:.02em}
@@ -189,6 +202,7 @@ footer{padding:32px 0 50px;color:var(--muted);font-size:12px}
 <body data-layout="${variant}" data-theme="${key}">
 <div class="wrap">
 <header><div class="brand"><i></i>${esc(c.title)}</div><a class="btn" href="${wa}">${cta}</a></header>
+<div class="hero-art" style="background-image:url('${heroImage}')"></div>
 ${body}
 <footer>صفحة من إنتاج Egytronic · ${esc(c.title)}</footer>
 </div>
@@ -220,6 +234,7 @@ function normalise(raw: any): SiteContent | null {
     cta: clean(raw.cta || raw.button),
     phone: clean(raw.phone || raw.whatsapp),
     theme: clean(raw.theme),
+    image_prompt: clean(raw.image_prompt),
     items: items.slice(0, 6).map((i: any) => ({
       name: clean(i.name || i.service || i.title),
       price: clean(i.price || i.cost || 'حسب الطلب'),
