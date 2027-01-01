@@ -1,0 +1,151 @@
+import { all, first, run } from '../_lib/db';
+import { id, type Env } from '../_lib/http';
+import { checkOwner, cookie, makeSession, readSession } from '../_lib/owner_auth';
+
+const esc = (v: unknown) =>
+  String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+const egp = (c: number) => `${Math.round((c || 0) / 100).toLocaleString('ar-EG')} ج.م`;
+
+const shell = (title: string, body: string) => `<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4ef;color:#171512;font-family:Cairo,system-ui,sans-serif;line-height:1.7}
+.wrap{width:min(980px,94vw);margin:0 auto;padding:22px 0 64px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:12px;border-bottom:2px solid #171512}
+h1{font-size:clamp(19px,3.2vw,26px);margin:0}h2{font-size:16px;margin:24px 0 8px}
+.muted{color:#6d675e;font-size:13px;text-decoration:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:14px}
+.card{background:#fff;border:1px solid #e2ddd3;border-radius:12px;padding:12px}.card b{display:block;font-size:20px}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2ddd3;border-radius:12px;overflow:hidden}
+th,td{padding:9px 11px;text-align:right;font-size:13px;border-bottom:1px solid #eee8dd}th{background:#faf8f3;color:#6d675e}
+input,button{font:inherit}input{padding:8px 10px;border:1px solid #d8d2c7;border-radius:8px;background:#fff}
+button{padding:8px 13px;border-radius:8px;border:1px solid #171512;background:#171512;color:#fff;cursor:pointer}
+button.light{background:#fff;color:#171512}button.ghost{background:transparent;border-color:#d8d2c7;color:#6d675e}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.f{display:inline-flex;gap:5px}.f input{width:82px}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#efeae0;color:#6d675e}
+.tag.pending{background:#fff3e0;color:#a35a00}.tag.confirmed,.tag.paid{background:#e8f5ec;color:#1f6b38}.tag.cancelled{background:#fdecec;color:#a32626}
+.login{width:min(360px,92vw);margin:12vh auto;display:grid;gap:10px}.err{color:#a32626;font-size:13px}
+</style></head><body><div class="wrap">${body}</div></body></html>`;
+
+const loginPage = (name: string, err = '') => shell(`دخول ${name}`, `
+<div class="login"><h1>${esc(name)}</h1>
+<p class="muted">لوحة صاحب النشاط — رابطك الخاص، مش جزء من نظام Egytronic.</p>
+${err ? `<p class="err">${esc(err)}</p>` : ''}
+<form method="post" style="display:grid;gap:9px">
+<input type="hidden" name="action" value="login">
+<input name="login" placeholder="اسم الدخول" autocomplete="username" required>
+<input name="password" type="password" placeholder="كلمة السر" autocomplete="current-password" required>
+<button>دخول</button></form></div>`);
+
+async function dashboard(env: Env, s: any, slug: string, note = '') {
+  const t = s.tenant_id;
+  const today = new Date().toISOString().slice(0, 10);
+  const bookings = await all<any>(env, `SELECT b.*, s.name AS service FROM bk_bookings b LEFT JOIN bk_services s ON s.id=b.service_id WHERE b.tenant_id=? ORDER BY b.slot_at DESC LIMIT 30`, t);
+  const services = await all<any>(env, `SELECT * FROM bk_services WHERE tenant_id=? ORDER BY sort`, t);
+  const orders = await all<any>(env, `SELECT * FROM sh_orders WHERE tenant_id=? ORDER BY created_at DESC LIMIT 20`, t);
+  const money = await first<any>(env, `SELECT SUM(CASE WHEN status IN ('confirmed','done') THEN price_cents ELSE 0 END) AS earned, SUM(CASE WHEN status='pending' THEN price_cents ELSE 0 END) AS pending FROM bk_bookings WHERE tenant_id=?`, t);
+  const shop = await first<any>(env, `SELECT COUNT(*) AS n, SUM(CASE WHEN status='paid' THEN total_cents ELSE 0 END) AS paid FROM sh_orders WHERE tenant_id=?`, t);
+
+  const bRows = bookings.map((b: any) => `<tr>
+    <td>${esc(b.slot_at.replace('T', ' '))}</td>
+    <td>${esc(b.name)}<div class="muted">${esc(b.phone)}</div></td>
+    <td>${esc(b.service || '—')}</td><td>${egp(b.price_cents)}</td>
+    <td><span class="tag ${esc(b.status)}">${esc(b.status)}</span></td>
+    <td class="row">${[
+      b.status === 'pending' ? `<form method="post" class="f"><input type="hidden" name="action" value="booking"><input type="hidden" name="id" value="${esc(b.id)}"><input type="hidden" name="status" value="confirmed"><button>تأكيد</button></form>` : '',
+      b.status === 'confirmed' ? `<form method="post" class="f"><input type="hidden" name="action" value="booking"><input type="hidden" name="id" value="${esc(b.id)}"><input type="hidden" name="status" value="done"><button class="light">تم</button></form>` : '',
+      !['cancelled', 'done'].includes(b.status) ? `<form method="post" class="f"><input type="hidden" name="action" value="booking"><input type="hidden" name="id" value="${esc(b.id)}"><input type="hidden" name="status" value="cancelled"><button class="ghost">إلغاء</button></form>` : '',
+    ].join('')}</td></tr>`).join('');
+
+  const sRows = services.map((x: any) => `<tr><td>${esc(x.name)}</td><td>${egp(x.price_cents)}</td>
+    <td><form method="post" class="f"><input type="hidden" name="action" value="price"><input type="hidden" name="service_id" value="${esc(x.id)}">
+    <input name="price" inputmode="decimal" placeholder="سعر جديد"><button class="light">حفظ</button></form></td></tr>`).join('');
+
+  const oRows = orders.map((o: any) => `<tr><td>${esc(o.code)}</td>
+    <td>${esc(o.customer)}<div class="muted">${esc(o.phone)}</div></td><td>${egp(o.total_cents)}</td>
+    <td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td>
+    <td class="row">${o.status !== 'paid' && o.status !== 'cancelled' ? `<form method="post" class="f"><input type="hidden" name="action" value="order"><input type="hidden" name="id" value="${esc(o.id)}"><input type="hidden" name="status" value="paid"><button>تم الدفع</button></form>` : ''}
+    ${o.status !== 'cancelled' ? `<form method="post" class="f"><input type="hidden" name="action" value="order"><input type="hidden" name="id" value="${esc(o.id)}"><input type="hidden" name="status" value="cancelled"><button class="ghost">إلغاء</button></form>` : ''}</td></tr>`).join('');
+
+  return shell(s.name, `
+<header><h1>${esc(s.name)}</h1><div class="row">
+  <a class="muted" href="/book/${esc(slug)}" target="_blank">الحجز ↗</a>
+  <a class="muted" href="/shop/${esc(slug)}" target="_blank">المتجر ↗</a>
+  <form method="post"><input type="hidden" name="action" value="logout"><button class="ghost">خروج</button></form></div></header>
+${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
+<div class="cards">
+  <div class="card"><span class="muted">حجوزات النهاردة</span><b>${bookings.filter((b: any) => b.slot_at.slice(0, 10) === today).length}</b></div>
+  <div class="card"><span class="muted">محصّل</span><b>${egp(money?.earned || 0)}</b></div>
+  <div class="card"><span class="muted">منتظر</span><b>${egp(money?.pending || 0)}</b></div>
+  <div class="card"><span class="muted">المتجر</span><b>${shop?.n || 0} · ${egp(shop?.paid || 0)}</b></div>
+</div>
+<h2>الحجوزات</h2>
+<table><tr><th>الوقت</th><th>العميل</th><th>الخدمة</th><th>السعر</th><th>الحالة</th><th></th></tr>${bRows || '<tr><td colspan="6" class="muted">مفيش حجوزات.</td></tr>'}</table>
+<h2>الخدمات والأسعار</h2>
+<table><tr><th>الخدمة</th><th>السعر</th><th>تعديل</th></tr>${sRows || '<tr><td colspan="3" class="muted">مفيش خدمات.</td></tr>'}</table>
+<form method="post" class="row" style="margin-top:9px"><input type="hidden" name="action" value="service_add">
+  <input name="name" placeholder="خدمة جديدة" style="max-width:230px"><input name="price" placeholder="السعر" inputmode="decimal" style="max-width:110px">
+  <button class="light">إضافة</button></form>
+<h2>طلبات المتجر</h2>
+<table><tr><th>الكود</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th></th></tr>${oRows || '<tr><td colspan="5" class="muted">مفيش طلبات.</td></tr>'}</table>`);
+}
+
+export const onRequest = async (context: any): Promise<Response> => {
+  const env: Env = context.env;
+  const slug = String(context.params.slug || '');
+  const tenant = await first<any>(env, `SELECT * FROM bk_tenants WHERE slug=?`, slug);
+  if (!tenant) return new Response('not found', { status: 404 });
+  const html = (body: string, status = 200) =>
+    new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+
+  if (context.request.method === 'POST') {
+    const form = await context.request.formData();
+    const action = String(form.get('action') || '');
+    if (action === 'login') {
+      const session = await checkOwner(env, slug, String(form.get('login') || ''), String(form.get('password') || ''));
+      if (!session) return html(loginPage(tenant.name, 'البيانات غلط.'), 401);
+      return new Response(null, {
+        status: 303,
+        headers: { location: `/owner/${slug}`, 'set-cookie': cookie(slug, await makeSession(session, env)) },
+      });
+    }
+    const session = await readSession(context.request, env, slug);
+    if (!session) return html(loginPage(tenant.name, 'الجلسة انتهت، ادخل تاني.'), 401);
+    if (action === 'logout') {
+      return new Response(null, { status: 303, headers: { location: `/owner/${slug}`, 'set-cookie': cookie(slug, '', 0) } });
+    }
+    const t = session.tenant_id;
+    const back = () => new Response(null, { status: 303, headers: { location: `/owner/${slug}` } });
+    if (action === 'booking') {
+      const status = String(form.get('status') || '');
+      if (!['confirmed', 'done', 'cancelled'].includes(status)) return html(await dashboard(env, session, slug, 'حالة غير معروفة'), 422);
+      await run(env, `UPDATE bk_bookings SET status=? WHERE id=? AND tenant_id=?`, status, String(form.get('id') || ''), t);
+      return back();
+    }
+    if (action === 'price') {
+      const value = Number.parseFloat(String(form.get('price') || '').replace(/[^\d.]/g, ''));
+      if (!Number.isFinite(value) || value < 0) return html(await dashboard(env, session, slug, 'سعر غير صالح'), 422);
+      await run(env, `UPDATE bk_services SET price_cents=? WHERE id=? AND tenant_id=?`, Math.round(value * 100), String(form.get('service_id') || ''), t);
+      return back();
+    }
+    if (action === 'service_add') {
+      const name = String(form.get('name') || '').trim().slice(0, 80);
+      if (!name) return html(await dashboard(env, session, slug, 'اسم الخدمة مطلوب'), 422);
+      const value = Number.parseFloat(String(form.get('price') || '').replace(/[^\d.]/g, '')) || 0;
+      await run(env, `INSERT INTO bk_services (id, tenant_id, name, price_cents) VALUES (?,?,?,?)`, id('sv'), t, name, Math.round(value * 100));
+      return back();
+    }
+    if (action === 'order') {
+      const status = String(form.get('status') || '');
+      if (!['paid', 'cancelled'].includes(status)) return html(await dashboard(env, session, slug, 'حالة غير معروفة'), 422);
+      await run(env, `UPDATE sh_orders SET status=? WHERE id=? AND tenant_id=?`, status, String(form.get('id') || ''), t);
+      return back();
+    }
+    return html(loginPage(tenant.name, 'طلب غير معروف'), 400);
+  }
+
+  const session = await readSession(context.request, env, slug);
+  return html(session ? await dashboard(env, session, slug) : loginPage(tenant.name));
+};

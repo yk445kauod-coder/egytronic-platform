@@ -1,6 +1,7 @@
 import { json, fail, str, id, now } from '../http';
 import { all, first, run, audit } from '../db';
 import { buildSite, slugify } from '../site_builder';
+import { createOwner } from '../owner_auth';
 import type { Ctx } from './system';
 
 // "150 ج.م" -> 15000. Anything that is not a number stays 0 so the booking page
@@ -58,6 +59,23 @@ export async function create({ env, request }: Ctx) {
     );
   }
 
+  // The owner gets their own login and their own URL; the shop starts with the
+  // same items the site shows, priced from the same numbers.
+  const login = `owner@${tenantSlug}`;
+  const password = Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 6);
+  await createOwner(env, tenantId, tenantSlug, login, password);
+  for (const item of site.items || []) {
+    await run(
+      env,
+      `INSERT INTO sh_products (id, tenant_id, name, price_cents, stock) VALUES (?,?,?,?,?)`,
+      id('pr'),
+      tenantId,
+      String(item.name || '').slice(0, 80),
+      priceToCents(item.price),
+      10,
+    );
+  }
+
   await run(
     env,
     `INSERT INTO os_clients (id, name, phone, brief, site_id, site_url, tenant_id, tenant_slug, status, created_at, updated_at)
@@ -92,6 +110,9 @@ export async function create({ env, request }: Ctx) {
       services: sort,
       theme: site.theme,
       template: site.template,
+      owner_url: `/owner/${tenantSlug}`,
+      owner_login: login,
+      owner_password: password,
     },
     ms: Date.now() - started,
   }, 201);

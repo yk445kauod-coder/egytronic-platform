@@ -75,7 +75,14 @@ export default function Clients() {
           <div className="row">
             <a className="btn primary sm" href={made.site_url} target="_blank" rel="noreferrer">الموقع ↗</a>
             <a className="btn ghost sm" href={made.booking_url} target="_blank" rel="noreferrer">صفحة الحجز ↗</a>
+            <a className="btn ghost sm" href={made.owner_url} target="_blank" rel="noreferrer">لوحة العميل ↗</a>
           </div>
+          {made.owner_login && (
+            <p className="sub">
+              دخول العميل: <code>{made.owner_login}</code> / <code>{made.owner_password}</code> — يتقال مرة واحدة،
+              من <a href={made.owner_url} target="_blank" rel="noreferrer">{made.owner_url}</a>
+            </p>
+          )}
         </div>
       )}
 
@@ -93,6 +100,8 @@ export default function Clients() {
             <div className="bk-act">
               <a className="btn sm" href={c.site_url} target="_blank" rel="noreferrer">الموقع</a>
               <a className="btn ghost sm" href={`/book/${c.tenant_slug}`} target="_blank" rel="noreferrer">الحجز</a>
+              <a className="btn ghost sm" href={`/shop/${c.tenant_slug}`} target="_blank" rel="noreferrer">المتجر</a>
+              <a className="btn ghost sm" href={`/owner/${c.tenant_slug}`} target="_blank" rel="noreferrer">لوحة العميل</a>
             </div>
           </div>
         ))}
