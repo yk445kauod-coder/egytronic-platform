@@ -7,6 +7,7 @@ import { Icon, Kbd, ToastProvider, useToast } from "./components/ui";
 import Overview from "./pages/Overview";
 import Office from "./pages/Office";
 import World from "./metaverse/World";
+import Kortix from "./copilot/Kortix";
 import Chat from "./pages/Chat";
 import Agents from "./pages/Agents";
 import Kanban from "./pages/Kanban";
@@ -38,7 +39,8 @@ const NAV: { group: string; items: [string, string, string][] }[] = [
 ];
 
 const TITLES: Record<string, string> = {
-  "/": "overview", "/overview": "overview", "/chat": "chat", "/agents": "agents", "/tasks": "kanban", "/sessions": "sessions",
+  "/": "overview", "/overview": "overview", "/chat": "chat",
+  "/kortix": "chat", "/agents": "agents", "/tasks": "kanban", "/sessions": "sessions",
   "/swarms": "swarms", "/outcomes": "outcomes", "/approvals": "approvals", "/audit": "audit",
   "/skills": "skills", "/connectors": "connectors", "/triggers": "triggers", "/catalog": "catalog",
   "/site": "site", "/settings": "settings", "/webby": "webby", "/channels": "channels",
@@ -280,6 +282,7 @@ function App() {
       <Routes>
         <Route path="/overview" element={<Overview ctx={ctx} />} />
         <Route path="/chat" element={<Chat ctx={ctx} />} />
+        <Route path="/kortix" element={<Kortix />} />
         <Route path="/agents" element={<Agents ctx={ctx} />} />
         <Route path="/agents/:slug" element={<Agents ctx={ctx} />} />
         <Route path="/tasks" element={<Kanban ctx={ctx} />} />
