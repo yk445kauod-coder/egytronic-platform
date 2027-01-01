@@ -9,7 +9,8 @@ export async function build({ request, env }: Ctx) {
   if (!brief) return fail('brief required', 422);
   const started = Date.now();
   try {
-    const site = await buildSite(env, brief, { title: str(b.title || '', 120) || undefined });
+    const template = ['prices', 'menu', 'booking'].includes(String(b.template)) ? (String(b.template) as any) : undefined;
+    const site = await buildSite(env, brief, { title: str(b.title || '', 120) || undefined, template });
     await audit(env, {
       action: 'site.published',
       resource_type: 'site',
@@ -25,7 +26,7 @@ export async function build({ request, env }: Ctx) {
 export async function list({ env }: Ctx) {
   const rows = await all<any>(
     env,
-    `SELECT id, slug, title, url, model, length(html) AS bytes, created_at FROM os_sites ORDER BY created_at DESC LIMIT 30`,
+    `SELECT id, slug, title, url, model, template, length(html) AS bytes, created_at FROM os_sites ORDER BY created_at DESC LIMIT 30`,
   );
   return json({ sites: rows });
 }

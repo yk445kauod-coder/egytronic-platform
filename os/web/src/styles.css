@@ -1858,3 +1858,8 @@ button.list-row:last-child { border-bottom: 0; }
 .build-row a { color: #ffb27a; font-weight: 700; }
 .build-row span, .build-row code { color: #8a8a93; font-size: 12px; }
 @media (max-width: 640px) { .build-preview { height: 360px; } }
+
+.build-templates { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip-btn { background: #14141a; border: 1px solid #2a2a31; color: #cfcfd6; padding: 8px 14px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; }
+.chip-btn.on { border-color: #ff6a00; color: #ffb27a; }
+.build-row a { text-decoration: none; }

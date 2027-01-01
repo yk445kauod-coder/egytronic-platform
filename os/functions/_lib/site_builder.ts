@@ -37,23 +37,66 @@ export function slugify(text: string): string {
 // The page is assembled here, not by the model: one layout that is known to
 // render on a phone, in Arabic, with the brand colours. The model only supplies
 // words. Anything it invents that cannot be verified is left out of the page.
-export function renderSite(c: SiteContent): string {
-  const phone = (c.phone || '').replace(/[^0-9]/g, '');
-  const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent('عايز أحجز / أستفسر')}` : '#contact';
-  const items = (c.items || [])
+export type Variant = 'prices' | 'menu' | 'booking';
+
+function cards(c: SiteContent) {
+  return (c.items || [])
     .slice(0, 6)
+    .map((i) => `<article class="card"><h3>${esc(i.name)}</h3><p class="price">${esc(i.price)}</p><p class="note">${esc(i.note)}</p></article>`)
+    .join('\n');
+}
+
+function menuRows(c: SiteContent) {
+  return (c.items || [])
+    .slice(0, 8)
     .map(
-      (i) => `<article class="card"><h3>${esc(i.name)}</h3><p class="price">${esc(i.price)}</p><p class="note">${esc(i.note)}</p></article>`,
+      (i) => `<li class="menu-item"><div><b>${esc(i.name)}</b><span class="note">${esc(i.note)}</span></div><span class="price">${esc(i.price)}</span></li>`,
     )
     .join('\n');
-  const steps = (c.steps || [])
+}
+
+function stepCards(c: SiteContent) {
+  return (c.steps || [])
     .slice(0, 3)
     .map((s) => `<article class="card step"><h3>${esc(s.title)}</h3><p class="note">${esc(s.text)}</p></article>`)
     .join('\n');
-  const faq = (c.faq || [])
+}
+
+function faqList(c: SiteContent) {
+  return (c.faq || [])
     .slice(0, 4)
     .map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`)
     .join('\n');
+}
+
+// Three layouts, one content contract. The model never sees the markup, so a
+// layout can be changed or added without touching the prompt.
+export function renderSite(c: SiteContent, variant: Variant = 'prices'): string {
+  const phone = (c.phone || '').replace(/[^0-9]/g, '');
+  const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent('عايز أحجز / أستفسر')}` : '#contact';
+  const cta = esc(c.cta || 'تواصل معنا');
+
+  const hero =
+    variant === 'menu'
+      ? `<div class="hero hero--compact"><p class="kicker">${esc(c.title)}</p><h1>${esc(c.headline)}</h1><p class="sub">${esc(c.sub)}</p></div>`
+      : variant === 'booking'
+        ? `<div class="hero hero--big"><h1>${esc(c.headline)}</h1><p class="sub">${esc(c.sub)}</p><a class="btn btn--lg" href="${wa}">${cta}</a><p class="hint">بنرد على واتساب في نفس اليوم</p></div>`
+        : `<div class="hero"><h1>${esc(c.headline)}</h1><p class="sub">${esc(c.sub)}</p><div><a class="btn" href="${wa}">${cta}</a></div></div>`;
+
+  const servicesSection =
+    variant === 'menu'
+      ? `<section><h2>القائمة</h2><ul class="menu-list">${menuRows(c)}</ul></section>`
+      : `<section><h2>الخدمات والأسعار</h2><div class="grid">${cards(c)}</div></section>`;
+
+  const stepsSection = `<section><h2>إزاي تبدأ؟</h2><div class="grid">${stepCards(c)}</div></section>`;
+  const faqSection = `<section><h2>أسئلة شائعة</h2>${faqList(c)}</section>`;
+
+  const body =
+    variant === 'menu'
+      ? `${hero}${servicesSection}${faqSection}${stepsSection}`
+      : variant === 'booking'
+        ? `${hero}${stepsSection}${servicesSection}${faqSection}`
+        : `${hero}${servicesSection}${stepsSection}${faqSection}`;
 
   return `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -74,16 +117,27 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .brand{font-weight:800;font-size:18px}
 .brand i{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--orange);margin-inline-end:8px}
 .btn{background:var(--orange);color:#0a0a0c;text-decoration:none;font-weight:700;padding:11px 20px;border-radius:10px;display:inline-block}
+.btn--lg{padding:15px 34px;font-size:18px;border-radius:12px}
 .hero{padding:56px 0 40px;display:grid;gap:20px}
+.hero--compact{padding:44px 0 28px}
+.hero--big{padding:80px 0 56px;text-align:center;justify-items:center}
+.kicker{color:var(--orange);font-weight:700;margin:0;font-size:14px}
+.hint{color:var(--muted);font-size:13px;margin:0}
 h1{font-size:clamp(28px,5vw,50px);line-height:1.25;margin:0;font-weight:800}
+.hero--big h1{font-size:clamp(30px,6vw,58px);max-width:18ch}
 .sub{color:var(--muted);margin:0;max-width:60ch}
+.hero--big .sub{margin-inline:auto}
 section{padding:46px 0;border-top:1px solid var(--line)}
 h2{font-size:clamp(20px,3vw,28px);margin:0 0 20px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
 .card h3{margin:0 0 6px;font-size:17px}
-.price{color:var(--orange);font-size:21px;font-weight:800;margin:0}
-.note{color:var(--muted);font-size:13px;margin:6px 0 0}
+.price{color:var(--orange);font-size:21px;font-weight:800;margin:0;white-space:nowrap}
+.note{color:var(--muted);font-size:13px;margin:6px 0 0;display:block}
+.menu-list{list-style:none;padding:0;margin:0;display:grid;gap:2px}
+.menu-item{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:14px 0;border-bottom:1px dashed var(--line)}
+.menu-item b{font-size:16px}
+.menu-item .note{margin:2px 0 0}
 details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
 summary{cursor:pointer;font-weight:600}
 details p{color:var(--muted);font-size:14px;margin:8px 0 0}
@@ -92,16 +146,13 @@ footer{padding:32px 0 50px;color:var(--muted);font-size:12px}
 .sticky .btn{width:min(520px,92vw);text-align:center}
 </style>
 </head>
-<body>
+<body data-layout="${variant}">
 <div class="wrap">
-<header><div class="brand"><i></i>${esc(c.title)}</div><a class="btn" href="${wa}">${esc(c.cta || 'تواصل معنا')}</a></header>
-<div class="hero"><h1>${esc(c.headline)}</h1><p class="sub">${esc(c.sub)}</p><div><a class="btn" href="${wa}">${esc(c.cta || 'تواصل معنا')}</a></div></div>
-<section><h2>الخدمات والأسعار</h2><div class="grid">${items}</div></section>
-<section><h2>إزاي تبدأ؟</h2><div class="grid">${steps}</div></section>
-<section><h2>أسئلة شائعة</h2>${faq}</section>
+<header><div class="brand"><i></i>${esc(c.title)}</div><a class="btn" href="${wa}">${cta}</a></header>
+${body}
 <footer>صفحة من إنتاج Egytronic · ${esc(c.title)}</footer>
 </div>
-<div class="sticky"><a class="btn" href="${wa}">${esc(c.cta || 'تواصل معنا')}</a></div>
+<div class="sticky"><a class="btn" href="${wa}">${cta}</a></div>
 </body>
 </html>`;
 }
@@ -144,7 +195,7 @@ function normalise(raw: any): SiteContent | null {
   };
 }
 
-export async function buildSite(env: Env, brief: string, opts: { slug?: string; title?: string } = {}) {
+export async function buildSite(env: Env, brief: string, opts: { slug?: string; title?: string; template?: Variant } = {}) {
   let parsed: SiteContent | null = null;
   let lastText = '';
   let model = '';
@@ -167,7 +218,8 @@ export async function buildSite(env: Env, brief: string, opts: { slug?: string; 
     throw new Error(`النموذج رجّع محتوى ناقص — مفيش خدمات. آخر رد: ${lastText.slice(0, 160)}`);
   }
   if (!parsed.headline) parsed.headline = parsed.title || 'خدماتنا وأسعارنا';
-  const html = renderSite(parsed);
+  const variant: Variant = opts.template || 'prices';
+  const html = renderSite(parsed, variant);
   const check = checkSite(html);
   if (!check.ok) throw new Error(`الصفحة ما عدّتش الفحص: ${check.problems.join(', ')}`);
 
@@ -176,8 +228,8 @@ export async function buildSite(env: Env, brief: string, opts: { slug?: string; 
   const url = `/s/${slug}`;
   await run(
     env,
-    `INSERT INTO os_sites (id, slug, title, brief, html, status, url, model, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO os_sites (id, slug, title, brief, html, status, url, model, template, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     siteId,
     slug,
     parsed.title || opts.title || slug,
@@ -186,10 +238,11 @@ export async function buildSite(env: Env, brief: string, opts: { slug?: string; 
     'published',
     url,
     model,
+    variant,
     now(),
     now(),
   );
-  return { site_id: siteId, slug, url, title: parsed.title, bytes: html.length, check };
+  return { site_id: siteId, slug, url, title: parsed.title, bytes: html.length, template: variant, check };
 }
 
 export async function siteBySlug(env: Env, slug: string) {

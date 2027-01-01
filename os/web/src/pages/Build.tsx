@@ -8,6 +8,7 @@ export default function Build() {
   const { locale } = useI18n();
   const ar = locale === "ar";
   const [brief, setBrief] = useState("");
+  const [template, setTemplate] = useState("prices");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [made, setMade] = useState<{ url: string; title: string; bytes: number; ms: number } | null>(null);
@@ -31,7 +32,7 @@ export default function Build() {
     setErr("");
     setMade(null);
     try {
-      const res: any = await api.buildSite(brief.trim());
+      const res: any = await api.buildSite(brief.trim(), template);
       setMade({ url: res.url, title: res.title, bytes: res.bytes, ms: res.ms });
       await load();
     } catch (e) {
@@ -57,6 +58,22 @@ export default function Build() {
         onChange={(e) => setBrief(e.target.value)}
         placeholder={ar ? "مثال: مغسلة سيارات في المهندسين. غسيل خارجي 80، داخلي 250، تلميع 900. واتساب 201000000000." : "e.g. car wash, services and prices, WhatsApp number"}
       />
+      <div className="build-templates">
+        {[
+          ["prices", ar ? "أسعار وخدمات" : "prices"],
+          ["menu", ar ? "قائمة / منيو" : "menu"],
+          ["booking", ar ? "حجز سريع" : "booking"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            className={`chip-btn ${template === key ? "on" : ""}`}
+            onClick={() => setTemplate(key)}
+            type="button"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="build-actions">
         <button className="btn primary" onClick={build} disabled={busy || !brief.trim()}>
           {busy ? (ar ? "بيبني…" : "building…") : ar ? "ابنِ وانشر" : "Build and publish"}

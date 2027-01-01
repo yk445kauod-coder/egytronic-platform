@@ -133,6 +133,7 @@ export default function WarRoom() {
               {(o.tasks || []).map((t: any) => (
                 <li key={t.id}>
                   {t.title} <span className={`chip ${t.status}`}>{t.status}</span>
+                  {t.site_url && <a href={t.site_url} target="_blank" rel="noreferrer"> ↗ {t.site_url}</a>}
                 </li>
               ))}
             </ul>

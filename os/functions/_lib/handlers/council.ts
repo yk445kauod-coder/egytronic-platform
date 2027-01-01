@@ -2,6 +2,7 @@ import { json, fail, now, id, str } from '../http';
 import { all, first, run, audit } from '../db';
 import { complete, extractJson } from '../llm';
 import { startSession, type Ctx } from './system';
+import { buildSite } from '../site_builder';
 
 const SEATS = [
   { slug: 'chief-of-staff', brief: 'نسّق بين الأقسام: من المسؤول عن ماذا، وما المخاطر.' },
@@ -106,7 +107,21 @@ export async function approve({ env, params }: Ctx) {
     );
     await run(env, `UPDATE os_tasks SET status='queued', agent_id=?, updated_at=? WHERE id=?`, agent?.id ?? null, now(), t.id);
     const s: any = await startSession(env, agent?.id ?? null, t.id, 'council');
-    started.push({ task: t.title, session_id: s.session_id, dispatch: s.dispatch });
+    const entry: any = { task: t.title, session_id: s.session_id, dispatch: s.dispatch };
+
+    // A website task is not done when a session ends: it is done when there is a
+    // URL. The page is built here, so approval produces a site, not a note.
+    if (String(t.capability || '') === 'website') {
+      try {
+        const site = await buildSite(env, `${t.title}\n${t.detail || ''}`, { title: t.title });
+        await run(env, `UPDATE os_tasks SET site_url=?, status='done', updated_at=? WHERE id=?`, site.url, now(), t.id);
+        entry.site_url = site.url;
+        entry.site_bytes = site.bytes;
+      } catch (e) {
+        entry.site_error = e instanceof Error ? e.message : String(e);
+      }
+    }
+    started.push(entry);
   }
   await run(env, `UPDATE os_outcomes SET status='approved', updated_at=? WHERE id=?`, now(), outcomeId);
   await audit(env, { action: 'council.approved', resource_type: 'outcome', resource_id: outcomeId, detail: { sessions: started.length } });
