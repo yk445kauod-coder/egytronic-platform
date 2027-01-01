@@ -1,4 +1,5 @@
 import { all, first, run } from '../_lib/db';
+import { put as storagePut } from '../_lib/storage';
 import { id, type Env } from '../_lib/http';
 import { checkOwner, cookie, makeSession, readSession } from '../_lib/owner_auth';
 
@@ -90,7 +91,13 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
   <input name="name" placeholder="خدمة جديدة" style="max-width:230px"><input name="price" placeholder="السعر" inputmode="decimal" style="max-width:110px">
   <button class="light">إضافة</button></form>
 <h2>منتجات المتجر</h2>
-<table><tr><th>المنتج</th><th>السعر</th><th></th></tr>${products.map((x: any) => `<tr><td>${esc(x.name)}</td><td>${egp(x.price_cents)}</td>
+<table><tr><th>المنتج</th><th>السعر</th><th>صورة</th><th></th></tr>${products.map((x: any) => `<tr><td>${esc(x.name)}</td><td>${egp(x.price_cents)}</td>
+  <td>${x.image_url ? `<img src="${esc(x.image_url)}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px">` : '—'}
+      <form method="post" enctype="multipart/form-data" style="display:inline-flex;gap:4px;align-items:center">
+        <input type="hidden" name="action" value="product_image"><input type="hidden" name="id" value="${esc(x.id)}">
+        <input type="file" name="photo" accept="image/*" style="max-width:150px">
+        <button class="light">ارفع</button>
+      </form></td>
   <td>${x.active ? `<form method="post" class="f"><input type="hidden" name="action" value="product_off"><input type="hidden" name="id" value="${esc(x.id)}"><button class="ghost">إيقاف</button></form>` : '<span class="muted">موقوف</span>'}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">مفيش منتجات.</td></tr>'}</table>
 <form method="post" class="row" style="margin-top:9px"><input type="hidden" name="action" value="product_add">
   <input name="name" placeholder="منتج جديد" style="max-width:230px"><input name="price" placeholder="السعر" inputmode="decimal" style="max-width:110px">
@@ -138,7 +145,11 @@ export const onRequest = async (context: any): Promise<Response> => {
       return new Response(null, { status: 303, headers: { location: `/owner/${slug}`, 'set-cookie': cookie(slug, '', 0) } });
     }
     const t = session.tenant_id;
-    const back = () => new Response(null, { status: 303, headers: { location: `/owner/${slug}` } });
+    const back = (m?: string) =>
+      new Response(null, {
+        status: 303,
+        headers: { location: `/owner/${slug}${m ? `?m=${encodeURIComponent(m)}` : ''}` },
+      });
     if (action === 'booking') {
       const status = String(form.get('status') || '');
       if (!['confirmed', 'done', 'cancelled'].includes(status)) return html(await dashboard(env, session, slug, 'حالة غير معروفة'), 422);
@@ -167,6 +178,18 @@ export const onRequest = async (context: any): Promise<Response> => {
       await run(env, `INSERT INTO sh_products (id, tenant_id, name, price_cents, stock) VALUES (?,?,?,?,?)`, id('pr'), t, name, Math.round(value * 100), 10);
       return back();
     }
+    if (action === 'product_image') {
+      const file = form.get('photo');
+      const pid = String(form.get('id') || '');
+      if (!(file instanceof File) || file.size === 0) return back('ارفع صورة الأول');
+      if (file.size > 4_000_000) return back('الصورة أكبر من ٤ ميجا');
+      const ext = (file.name.match(/\.\w+$/) || ['.jpg'])[0].toLowerCase();
+      const key = `img/${t}/${Date.now().toString(36)}${ext}`;
+      const saved = await storagePut(env, key, await file.arrayBuffer(), file.type || 'image/jpeg');
+      await run(env, `UPDATE sh_products SET image_url=? WHERE id=? AND tenant_id=?`, saved.url, pid, t);
+      return back('اتحفظت الصورة');
+    }
+
     if (action === 'product_off') {
       await run(env, `UPDATE sh_products SET active=0 WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
       return back();

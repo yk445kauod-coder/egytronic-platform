@@ -21,6 +21,9 @@ GITHUB_REPO = "yk445kauod-coder/egytronic-platform"
 # rest stay wired as fallbacks. Workers AI exhausts its daily neurons early.
 MODEL_CHAIN = "gemini,openrouter,pollinations,workers-ai"
 BRAND = "egytronic"
+# Storage: gasBase (Drive) first, D1 as the fallback. See docs/STORAGE.md.
+# Secrets, not vars: npx wrangler pages secret put GAS_URL / GAS_TOKEN
+GAS_FOLDER = "egytronic"
 
 # R2 is intentionally not bound: the free R2 tier still requires a payment
 # method on the account. Memory is persisted in D1 and exported to git/Drive
