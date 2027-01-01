@@ -30,3 +30,4 @@ os/web/node_modules/
 os/cron-worker/.wrangler/
 os/web/.wrangler/
 os/web/package-lock.json.bak
+client_secret_*
