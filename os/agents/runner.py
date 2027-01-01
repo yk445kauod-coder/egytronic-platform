@@ -313,9 +313,10 @@ def build_gate(s: Session, capability: str) -> dict:
     sandbox.run_shell returns a flat dict: {ok, code, output} or {ok, error}.
     """
     checks: list[dict] = []
+    root = sandbox._root(s.id)  # noqa: SLF001 - run_shell does not set cwd for us
 
     def run(cmd: str, step: str) -> bool:
-        res = s.tool("run_shell", {"cmd": cmd, "timeout": 120, "author": "webby-build"})
+        res = s.tool("run_shell", {"cmd": f"cd {root} && {cmd}", "timeout": 120, "author": "webby-build"})
         ok = bool(res.get("ok"))
         checks.append({
             "step": step,
