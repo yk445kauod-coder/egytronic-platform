@@ -282,12 +282,67 @@ SCAFFOLD_CSS = """:root{--bg:#0b0b0b;--surface:#141414;--line:#2c2c2c;--ink:#f5f
 footer{padding:32px 24px;border-top:1px solid var(--line);color:var(--muted)}"""
 
 
+CHROME_NOISE = (
+    "EGYTRONICOS", "EGYTRONIC OS", "My Kortix", "COMPANY OPERATING SYSTEM", "نظرة عامة",
+    "الموافقات", "التدقيق", "الأسراب", "المشغّلات", "المنتجات والقوالب", "الموصّلات",
+    "الحكم والمراجعة", "الموقع والتحليلات", "Webby — الباني",
+)
+
+
+def clean_brief(text: str) -> str:
+    """Drop lines that are our own dashboard chrome, not the client's brief.
+
+    The chat router forwards page context, and the model happily reprints the
+    sidebar as if it were the product. Keep only lines that carry real content.
+    """
+    kept = []
+    for line in str(text or "").splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if any(noise in stripped for noise in CHROME_NOISE) and len(stripped) < 220:
+            continue
+        kept.append(stripped)
+    return "\n".join(kept)[:800]
+
+
+def build_gate(s: Session, capability: str) -> dict:
+    """Run what we wrote. A file that never executed is a guess, not a delivery."""
+    checks: list[dict] = []
+    scripts = [p for p in s.files if p.endswith((".js", ".mjs", ".cjs"))]
+    for path in scripts[:4]:
+        res = s.tool("run_shell", {"cmd": f"node --check {path}", "timeout": 60, "author": "webby-build"})
+        checks.append({"step": f"node --check {path}", "ok": bool(res.get("ok")), "code": res.get("result", {}).get("code")})
+
+    if "package.json" in s.files:
+        res = s.tool("npm_install", {"author": "webby-build"})
+        checks.append({"step": "npm install", "ok": bool(res.get("ok"))})
+        if res.get("ok"):
+            res = s.tool("npm_run", {"script": "build", "author": "webby-build"})
+            checks.append({"step": "npm run build", "ok": bool(res.get("ok"))})
+
+    if "index.html" in s.files:
+        probe = (
+            "node -e \"const d=require('fs').readFileSync('index.html','utf8');"
+            "const rtl=/dir=[\\\"']rtl[\\\"']/.test(d);"
+            "console.log(JSON.stringify({bytes:d.length,rtl,title:/<title>/.test(d),h1:(d.match(/<h1/g)||[]).length}));"
+            "if(!rtl||d.length<400)process.exit(3)\""
+        )
+        res = s.tool("run_shell", {"cmd": probe, "timeout": 60, "author": "webby-build"})
+        checks.append({"step": "html structure", "ok": bool(res.get("ok")), "out": str(res.get("result", {}).get("output", ""))[:200]})
+
+    passed = sum(1 for c in checks if c["ok"])
+    s.emit("build", {"capability": capability, "checks": checks, "passed": passed, "total": len(checks)})
+    s.status(f"تحقق التنفيذ: {passed}/{len(checks)} فحوص ناجحة")
+    return {"passed": passed, "total": len(checks), "checks": checks}
+
+
 def run_builder(s: Session) -> tuple[str, bool]:
     """Plan a file set, write it with parallel sub-agents, then review it."""
     p = s.payload
     capability = str(p.get("capability") or "website")
-    brief = f"{p.get('title')}\n{p.get('detail') or ''}".strip()
-    title = (p.get("title") or "Egytronic")[:60]
+    brief = clean_brief(f"{p.get('title')}\n{p.get('detail') or ''}")
+    title = clean_brief(p.get("title") or "Egytronic")[:60]
     s.status("يخطّط هيكل الموقع…")
     s.emit("plan_start", {"capability": capability})
 
@@ -352,6 +407,7 @@ def run_builder(s: Session) -> tuple[str, bool]:
         "content": f"# {title}\n\n{brief}\n\n## الملفات\n" + "\n".join(f"- {f['path']} ({f['bytes']} bytes)" for f in files) + "\n",
         "author": "webby",
     })
+    build_gate(s, capability)
     verify_and_repair(s, system, title, brief, capability)
     review_artifacts(s)
     return f"بُني {len(files)} ملفاً: " + ", ".join(f["path"] for f in files), True
