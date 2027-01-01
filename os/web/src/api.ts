@@ -102,6 +102,8 @@ export const api = {
   runTask: (id: string, body: unknown = {}) => post(`tasks/${id}/run`, body),
   webby: (body: unknown) => post("webby", body),
   sites: () => get("sites"),
+  clients: () => get("clients"),
+  createClient: (body: unknown) => post("clients", body),
   bookings: (date?: string, to?: string) => get(`bookings?tenant=maadi-dental${date ? `&date=${date}` : ""}${to ? `&to=${to}` : ""}`),
   setBookingStatus: (id: string, status: string) => patch(`bookings/${id}`, { status }),
   invoice: (month?: string) => get(`invoice?tenant=maadi-dental${month ? `&month=${month}` : ""}`),

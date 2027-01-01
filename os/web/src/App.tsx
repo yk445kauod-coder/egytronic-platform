@@ -9,6 +9,7 @@ import Office from "./pages/Office";
 import WarRoom from "./pages/WarRoom";
 import Build from "./pages/Build";
 import Bookings from "./pages/Bookings";
+import Clients from "./pages/Clients";
 import Chat from "./pages/Chat";
 import Agents from "./pages/Agents";
 import Kanban from "./pages/Kanban";
@@ -32,7 +33,7 @@ import Integrations from "./pages/Integrations";
 export type OsState = any;
 
 const NAV: { group: string; items: [string, string, string][] }[] = [
-  { group: "nav.command", items: [["/overview", "overview", "overview"], ["/chat", "chat", "chat"], ["/crm", "crm", "crm"], ["/site", "site", "site"], ["/bookings", "bookings", "kanban"]] },
+  { group: "nav.command", items: [["/overview", "overview", "overview"], ["/chat", "chat", "chat"], ["/crm", "crm", "crm"], ["/site", "site", "site"], ["/bookings", "bookings", "kanban"], ["/clients", "clients", "crm"]] },
   { group: "nav.work", items: [["/office", "office", "office"], ["/webby", "webby", "webby"], ["/agents", "agents", "agents"], ["/tasks", "kanban", "kanban"], ["/sessions", "sessions", "sessions"], ["/swarms", "swarms", "swarms"], ["/channels", "channels", "channels"]] },
   { group: "nav.govern", items: [["/outcomes", "outcomes", "outcomes"], ["/approvals", "approvals", "approvals"], ["/audit", "audit", "audit"]] },
   { group: "nav.library", items: [["/skills", "skills", "skills"], ["/connectors", "connectors", "connectors"], ["/triggers", "triggers", "triggers"], ["/catalog", "catalog", "catalog"], ["/docs", "docs", "docs"]] },
@@ -45,7 +46,7 @@ const TITLES: Record<string, string> = {
   "/swarms": "swarms", "/outcomes": "outcomes", "/approvals": "approvals", "/audit": "audit",
   "/skills": "skills", "/connectors": "connectors", "/triggers": "triggers", "/catalog": "catalog",
   "/site": "site", "/settings": "settings", "/webby": "webby", "/channels": "channels",
-  "/office": "office", "/bookings": "bookings", "/crm": "crm", "/docs": "docs", "/integrations": "integrations",
+  "/office": "office", "/bookings": "bookings", "/clients": "clients", "/crm": "crm", "/docs": "docs", "/integrations": "integrations",
 };
 
 const ease = [0.2, 0, 0, 1] as const;
@@ -281,6 +282,7 @@ function App() {
         <Route path="/" element={<Build />} />
         <Route path="/build" element={<Build />} />
         <Route path="/bookings" element={<Bookings />} />
+        <Route path="/clients" element={<Clients />} />
         <Route path="/overview" element={<Overview ctx={ctx} />} />
         <Route path="/chat" element={<Chat ctx={ctx} />} />
         <Route path="/warroom" element={<WarRoom />} />

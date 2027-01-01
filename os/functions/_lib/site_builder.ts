@@ -300,7 +300,7 @@ export async function buildSite(env: Env, brief: string, opts: { slug?: string; 
     now(),
     now(),
   );
-  return { site_id: siteId, slug, url, title: parsed.title, bytes: html.length, template: variant, theme, check };
+  return { site_id: siteId, slug, url, title: parsed.title, bytes: html.length, template: variant, theme, items: parsed.items, phone: parsed.phone, check };
 }
 
 export async function siteBySlug(env: Env, slug: string) {
