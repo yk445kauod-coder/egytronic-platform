@@ -138,7 +138,7 @@ export function renderSite(c: SiteContent, variant: Variant = 'prices', themeNam
   const imagePrompt = encodeURIComponent(
     `${scene}, professional photograph, natural light, shallow depth of field, no people, no text`,
   );
-  const heroImage = `https://image.pollinations.ai/prompt/${imagePrompt}?width=1200&height=700&nologo=true&seed=7`;
+  const heroImage = `/img?p=${encodeURIComponent(imagePrompt)}&w=1200&h=700&seed=7`;
 
   const body =
     variant === 'menu'
