@@ -11,6 +11,15 @@ export const onRequest = async (context: any): Promise<Response> => {
   const hit = await get(env, key);
   if (!hit) return new Response('not found', { status: 404 });
 
+  // Newer uploads are a real Drive file behind a public link; point the browser
+  // at it instead of copying the bytes through us on every view.
+  if (hit.redirect) {
+    return new Response(null, {
+      status: 302,
+      headers: { location: hit.redirect, 'cache-control': 'public, max-age=604800', 'x-storage': `${hit.provider}-files` },
+    });
+  }
+
   const body = typeof hit.body === 'string' ? bytesFromBase64(hit.body) : hit.body;
   return new Response(body, {
     headers: {

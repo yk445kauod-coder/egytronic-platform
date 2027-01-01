@@ -10,8 +10,8 @@ import { type Env } from './http';
 //
 // Both answer the same four calls, so callers never learn which one ran.
 
-export type PutResult = { key: string; provider: 'gas' | 'd1'; door: 's3' | 'rows' | 'd1'; url: string; size: number };
-export type GetResult = { body: ArrayBuffer | string; contentType: string; provider: 'gas' | 'd1' } | null;
+export type PutResult = { key: string; provider: 'gas' | 'd1'; door: 's3' | 'files' | 'rows' | 'd1'; url: string; size: number };
+export type GetResult = { body: ArrayBuffer | string; contentType: string; provider: 'gas' | 'd1'; redirect?: string } | null;
 
 const MAX_D1 = 1_800_000;
 const MAX_FILE = 8_000_000;
@@ -109,6 +109,26 @@ export async function put(env: Env, key: string, bytes: ArrayBuffer, contentType
   if (hasGas(env)) {
     const up = await s3Send(env, 'PUT', key, bytes, contentType);
     if (up?.ok) return { key, provider: 'gas', door: 's3', url: `/f/${key}`, size: bytes.byteLength };
+
+    // A real Drive file plus a public link: five seconds where the row door takes
+    // twenty, and the bytes stop living in the database.
+    try {
+      const name = key.split('/').pop() || 'file';
+      const file = await gasCall(env, 'upload', { name, dataBase64: base64FromBytes(bytes), folder: BUCKET });
+      if (file?.id && (file.downloadUrl || file.url)) {
+        await Promise.all([
+          gasCall(env, 'fileShare', { id: file.id, anyone: true }).catch(() => null),
+          gasCall(env, 'rowInsert', {
+            table: TABLE,
+            row: { key, content_type: contentType, size: bytes.byteLength, url: file.downloadUrl || file.url, drive_id: file.id, created_at: new Date().toISOString() },
+          }).catch(() => null),
+        ]);
+        return { key, provider: 'gas', door: 'files', url: `/f/${key}`, size: bytes.byteLength };
+      }
+    } catch {
+      /* fall through to the row door */
+    }
+
     try {
       const row = { key, content_type: contentType, size: bytes.byteLength, data: base64FromBytes(bytes), created_at: new Date().toISOString() };
       try {
@@ -141,6 +161,7 @@ export async function get(env: Env, key: string): Promise<GetResult> {
     try {
       const q = await gasCall(env, 'rows', { table: TABLE, where: { key }, limit: 1 });
       const row = (q.rows || [])[0];
+      if (row?.url) return { body: '', contentType: row.content_type || 'application/octet-stream', provider: 'gas', redirect: String(row.url) };
       if (row?.data) return { body: row.data, contentType: row.content_type || 'application/octet-stream', provider: 'gas' };
     } catch {
       // fall through to D1
