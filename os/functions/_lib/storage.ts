@@ -18,31 +18,46 @@ const MAX_FILE = 8_000_000;
 const TABLE = 'files';
 const SAFE = /[^a-z0-9._/-]+/gi;
 
-// gasBase answers MCP over JSON-RPC on one URL: tools/call, and the payload comes
-// back as JSON inside content[0].text. A row read costs a few seconds, so /f/<key>
-// caches hard in front of it.
-async function mcp(env: Env, tool: string, args: Record<string, unknown>): Promise<any> {
+// gasBase answers POST /api with {action, payload, key}. The service key goes in
+// `key`; putting it in `token` is rejected with "needs a key or a session", which
+// is what the docs' example implies and what cost us an afternoon.
+function endpoints(env: Env): { api: string; project: string } | null {
   const url = String((env as any).GAS_URL || '').trim();
-  if (!url) throw new Error('GAS_URL مش مضبوط');
-  const res = await fetch(url, {
+  if (!url) return null;
+  const project = url.replace(/\/$/, '').split('/').filter(Boolean).pop() || '';
+  const api = url.replace(/\/mcp\/[^/]+\/?$/, '/api');
+  if (!project || api === url) return null;
+  return { api, project };
+}
+
+async function gasCall(env: Env, action: string, payload: Record<string, unknown>): Promise<any> {
+  const ep = endpoints(env);
+  if (!ep) throw new Error('GAS_URL مش مضبوط');
+  const res = await fetch(ep.api, {
     method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      accept: 'application/json, text/event-stream',
-      authorization: `Bearer ${String((env as any).GAS_TOKEN || '')}`,
-    },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }),
+    headers: { 'content-type': 'text/plain' },
+    body: JSON.stringify({ action, payload: { project: ep.project, ...payload }, key: String((env as any).GAS_TOKEN || '') }),
     signal: AbortSignal.timeout(25_000),
   });
-  if (!res.ok) throw new Error(`gasBase ${res.status}`);
-  const body = (await res.json()) as any;
-  if (body.error) throw new Error(String(body.error.message || 'gasBase error'));
-  const text = body?.result?.content?.[0]?.text ?? '{}';
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(`gasBase: ${String(text).slice(0, 120)}`);
-  }
+  const body = (await res.json().catch(() => ({}))) as any;
+  if (!body || body.ok === false) throw new Error(String(body?.error || `gasBase ${res.status}`));
+  return body.data ?? body;
+}
+
+// POST /sql takes the service key in `key` too, and is the only reliable
+// prefix search: the rows `contains` filter returns nothing even when it matches.
+async function gasSql(env: Env, sql: string): Promise<any> {
+  const ep = endpoints(env);
+  if (!ep) throw new Error('GAS_URL مش مضبوط');
+  const res = await fetch(ep.api.replace(/\/api$/, '/sql'), {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain' },
+    body: JSON.stringify({ project: ep.project, key: String((env as any).GAS_TOKEN || ''), sql }),
+    signal: AbortSignal.timeout(25_000),
+  });
+  const body = (await res.json().catch(() => ({}))) as any;
+  if (body?.ok === false) throw new Error(String(body.error));
+  return body;
 }
 
 export function storageKey(kind: string, tenant: string, name: string): string {
@@ -65,11 +80,12 @@ export async function put(env: Env, key: string, bytes: ArrayBuffer, contentType
 
   if (hasGas(env)) {
     try {
-      await mcp(env, 'mb_upsert_rows', {
-        table: TABLE,
-        key: 'key',
-        rows: [{ key, content_type: contentType, size: bytes.byteLength, data: base64FromBytes(bytes), created_at: new Date().toISOString() }],
-      });
+      const row = { key, content_type: contentType, size: bytes.byteLength, data: base64FromBytes(bytes), created_at: new Date().toISOString() };
+      try {
+        await gasCall(env, 'rowInsert', { table: TABLE, row });
+      } catch {
+        await gasCall(env, 'rowUpdate', { table: TABLE, where: { key }, patch: row });
+      }
       return { key, provider: 'gas', url: `/f/${key}`, size: bytes.byteLength };
     } catch {
       // Drive down: keep the upload on the D1 floor rather than lose it.
@@ -89,7 +105,7 @@ export async function put(env: Env, key: string, bytes: ArrayBuffer, contentType
 export async function get(env: Env, key: string): Promise<GetResult> {
   if (hasGas(env)) {
     try {
-      const q = await mcp(env, 'mb_query_rows', { table: TABLE, where: { key }, limit: 1 });
+      const q = await gasCall(env, 'rows', { table: TABLE, where: { key }, limit: 1 });
       const row = (q.rows || [])[0];
       if (row?.data) return { body: row.data, contentType: row.content_type || 'application/octet-stream', provider: 'gas' };
     } catch {
@@ -104,7 +120,7 @@ export async function get(env: Env, key: string): Promise<GetResult> {
 export async function del(env: Env, key: string): Promise<void> {
   if (hasGas(env)) {
     try {
-      await mcp(env, 'mb_delete_where', { table: TABLE, where: { key } });
+      await gasCall(env, 'rowDelete', { table: TABLE, where: { key } });
     } catch {
       /* still clear the floor */
     }
@@ -116,9 +132,7 @@ export async function list(env: Env, prefix: string): Promise<{ key: string; siz
   if (hasGas(env)) {
     try {
       const safe = prefix.replace(/[^a-z0-9._/-]/gi, '');
-      const q = await mcp(env, 'mb_sql', {
-        sql: `select key, size, created_at from ${TABLE} where key like '${safe}%' order by created_at desc limit 200`,
-      });
+      const q = await gasSql(env, `select key, size, created_at from ${TABLE} where key like '${safe}%' order by created_at desc limit 200`);
       return (q.rows || []).map((r: any) => ({ key: String(r.key), size: Number(r.size) || 0, at: String(r.created_at || '') }));
     } catch {
       /* fall through */

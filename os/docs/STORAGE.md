@@ -28,29 +28,36 @@ create table files (key text, content_type text, size integer, data text, create
 `mb_query_rows` / `mb_delete_where` / `mb_sql`. الكاش في `/f/` هو اللي بيخلي
 القراءة فورية رغم إن القراءة من Drive بتاخد ٣–٤ ثواني.
 
-## عيوب gasBase اللي لقيتها (لازم تتصلّح عندهم)
+## المفتاح: `key` مش `token` (تصحيح)
 
-1. **API الـ objects (`/s3/...`) مش موجود أصلاً.**
-   `PUT /s3/<project>/<bucket>` و`PUT .../<key>` و`GET .../<key>` و`?prefix=`
-   كلهم بيرجعوا:
-   `{"ok":false,"error":"s3BucketCheck_ is not defined"}`
-   ونفس الخطأ من أدوات MCP: `mb_create_bucket` و`mb_put_object`.
-   الدوكيومنتيشن بيوصف الـ endpoints دي بالتفصيل — الكود وراها ناقص دالة `s3BucketCheck_`.
+الدوكيومنتيشن بيقول `token: "A user token, the project service key, or the anon key"`.
+عمليًا الـ **service key لازم يتبعت في `key`**:
 
-2. **`/api` ما بيعرفش الـ service key.**
-   `POST /api {"action":"tables","payload":{"project":"…"},"token":"svc_…"}`
-   → `Forbidden: tables needs a key or a session`.
-   جرّبت: `token` في الجسم، `x-mb-key`، `x-mb-token`، `Authorization: Bearer`،
-   `?key=`، `payload.key`، `text/plain` و`application/json`، ومع/بدون `project`.
-   نفس المفتاح شغال على `/mcp/<project>` — يعني المشكلة في تحقّق المفتاح داخل `/api`.
+```bash
+# شغال
+curl -sS -X POST https://gasbase.pages.dev/api -H 'content-type: text/plain' \
+  -d '{"action":"rows","payload":{"project":"pfb3b5e2d5a","table":"files"},"key":"svc_…"}'
 
-3. **إنشاء الجداول محتاج مفتاح dev** (`mb_create_table` → `requires dev (got service)`)
+# مرفوض
+… "token":"svc_…"   → {"ok":false,"error":"Forbidden: rows needs a key or a session"}
+```
+
+ولو الحقلين موجودين، `token` بياخد الأولوية ويرفض.
+
+## عيوب gasBase اللي لقيتها
+
+1. **API الـ objects (`/s3/...`) مش موجود.** `PUT /s3/<project>/<bucket>`،
+   `PUT .../<key>`، `GET .../<key>`، `?prefix=` كلهم:
+   `{"ok":false,"error":"s3BucketCheck_ is not defined"}` — ونفس الخطأ من
+   `mb_create_bucket` و`mb_put_object`. دالة `s3BucketCheck_` ناقصة في Apps Script.
+
+2. **إنشاء الجداول عبر MCP محتاج مفتاح dev** (`mb_create_table` → `requires dev (got service)`)
    مع إن `mb_sql` بينفّذ `CREATE TABLE` بنفس المفتاح. الدوكيومنتيشن بيقول
    service = «bypass policies»، فالسلوك مش متسق.
 
-4. **`create table if not exists` مش مدعوم** بنفس الصيغة (خطأ: `Expected "(" near "not"`).
+3. **`create table if not exists` مش مدعوم** بنفس الصيغة (خطأ: `Expected "(" near "not"`).
 
-5. **فلتر `contains` بيرجّع صفر صفوف** على عمود نصي فيه تطابق فعلي؛ استخدمت `like 'prefix%'` بدلًا منه.
+4. **فلتر `contains` بيرجّع صفر صفوف** على عمود نصي فيه تطابق فعلي؛ استخدمت `like 'prefix%'` بدلًا منه.
 
 ## لما `/s3` يتصلّح
 
