@@ -11,6 +11,7 @@ carries a per-session run token and the OS performs the model calls.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import mcp
@@ -322,14 +323,21 @@ def build_gate(s: Session, capability: str) -> dict:
             checks.append({"step": "npm run build", "ok": bool(res.get("ok"))})
 
     if "index.html" in s.files:
-        probe = (
-            "node -e \"const d=require('fs').readFileSync('index.html','utf8');"
-            "const rtl=/dir=[\\\"']rtl[\\\"']/.test(d);"
-            "console.log(JSON.stringify({bytes:d.length,rtl,title:/<title>/.test(d),h1:(d.match(/<h1/g)||[]).length}));"
-            "if(!rtl||d.length<400)process.exit(3)\""
-        )
-        res = s.tool("run_shell", {"cmd": probe, "timeout": 60, "author": "webby-build"})
-        checks.append({"step": "html structure", "ok": bool(res.get("ok")), "out": str(res.get("result", {}).get("output", ""))[:200]})
+        # base64 keeps the checker free of shell quoting entirely
+        src = """import json, sys
+d = open("index.html", encoding="utf-8").read()
+rtl = ('dir="rtl"' in d) or ("dir='rtl'" in d)
+lang = ('lang="ar"' in d) or ("lang='ar'" in d)
+viewport = 'name="viewport"' in d
+desc = 'name="description"' in d
+print(json.dumps({"bytes": len(d), "rtl": rtl, "lang": lang, "viewport": viewport, "desc": desc}, ensure_ascii=False))
+sys.exit(0 if (rtl and lang and viewport and desc and len(d) > 400) else 3)
+"""
+        blob = base64.b64encode(src.encode()).decode()
+        cmd = 'python3 -c "import base64;exec(base64.b64decode(\'%s\').decode())"' % blob
+        res = s.tool("run_shell", {"cmd": cmd, "timeout": 60, "author": "webby-build"})
+        out = str(res.get("result", {}).get("output") or res.get("error") or "")[:200]
+        checks.append({"step": "html structure", "ok": bool(res.get("ok")), "out": out})
 
     passed = sum(1 for c in checks if c["ok"])
     s.emit("build", {"capability": capability, "checks": checks, "passed": passed, "total": len(checks)})
@@ -475,6 +483,15 @@ def verify_and_repair(s: Session, system: str, title: str, brief: str, capabilit
             s.files[path] = fixed
             s.tool("write_file", {"path": path, "content": fixed, "author": "webby-fix-media"})
 
+    after = sandbox.verify(s.files)
+    # The fixer rewrites whole files and drops mechanical tags with them, so the
+    # deterministic pass runs last, on whatever the fixer produced.
+    for path, body in list(s.files.items()):
+        if path.endswith(".html"):
+            fixed = sandbox.normalize_html(body, title=title, desc=brief[:150])
+            if fixed != body:
+                s.files[path] = fixed
+                s.tool("write_file", {"path": path, "content": fixed, "author": "webby-normalize"})
     after = sandbox.verify(s.files)
     s.emit("verify_final", {"issues": after, "fixed": len(issues) - len(after)})
     s.status(
