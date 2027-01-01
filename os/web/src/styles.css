@@ -1810,3 +1810,38 @@ button.list-row:last-child { border-bottom: 0; }
   pre, code { white-space: pre-wrap; word-break: break-word; }
   img, canvas, svg { max-width: 100%; height: auto; }
 }
+
+.warroom { display: grid; gap: 12px; }
+.warroom-input { width: 100%; background: #0d0d10; color: #f2f2f4; border: 1px solid #2a2a31; border-radius: 10px; padding: 12px; font: inherit; }
+.warroom-actions { display: flex; gap: 8px; }
+.warroom-err { color: #ff6a00; font-size: 13px; }
+.warroom-room { display: grid; gap: 8px; }
+.warroom-seat { background: #0d0d10; border: 1px solid #232329; border-left: 3px solid #ff6a00; border-radius: 10px; padding: 10px 12px; }
+.warroom-seat b { color: #ff6a00; margin-inline-end: 6px; }
+.warroom-seat span { color: #8a8a93; font-size: 12px; }
+.warroom-seat p { margin: 6px 0 0; line-height: 1.7; }
+.warroom-plan { background: #0d0d10; border: 1px solid #ff6a00; border-radius: 12px; padding: 14px; display: grid; gap: 8px; }
+.warroom-outcome { font-size: 16px; margin: 0; }
+.warroom-tasks li, .warroom-feed li { margin: 4px 0; }
+.warroom-feed { display: grid; gap: 8px; }
+.warroom-row { background: #0d0d10; border: 1px solid #232329; border-radius: 10px; padding: 10px 12px; }
+.chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #232329; color: #cfcfd6; margin-inline-start: 6px; }
+.chip.approved, .chip.completed, .chip.done { background: #12351f; color: #7ce38b; }
+.chip.failed, .chip.blocked { background: #3a1414; color: #ff8b8b; }
+.chip.awaiting_approval, .chip.queued, .chip.running { background: #3a2a10; color: #ffc46b; }
+
+/* ── 3D office ─────────────────────────────────────────────────────────── */
+.office3d { position: relative; height: calc(100vh - 64px); width: 100%; overflow: hidden; background: #07070a; }
+.office3d-stage { position: absolute; inset: 0; }
+.office3d-stage canvas { display: block; }
+.office3d-hud { position: absolute; inset-inline-start: 16px; top: 16px; display: grid; gap: 8px; pointer-events: none; }
+.office3d-brand { font-size: 20px; font-weight: 800; letter-spacing: 0.02em; color: #fff; }
+.office3d-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.office3d-chips span { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(20,20,26,0.85); border: 1px solid #2a2a33; color: #cfcfd6; }
+.office3d-chips .live { border-color: #ff6a00; color: #ffb27a; }
+.office3d-hint { font-size: 12px; color: #8a8a93; margin: 0; }
+.office3d-err { font-size: 12px; color: #ff6a00; margin: 0; }
+.office3d-card { position: absolute; inset-inline-end: 16px; bottom: 16px; width: min(320px, calc(100% - 32px)); background: rgba(13,13,16,0.95); border: 1px solid #ff6a00; border-radius: 14px; padding: 14px; display: grid; gap: 6px; }
+.office3d-card b { color: #ff6a00; font-size: 16px; }
+.office3d-card span { font-size: 12px; color: #a8a8b2; }
+.office3d-card p { margin: 4px 0; font-size: 13px; line-height: 1.6; }

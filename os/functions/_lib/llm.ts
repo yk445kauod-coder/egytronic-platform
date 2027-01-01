@@ -13,7 +13,7 @@ function toText(value: unknown): string {
   return String(value);
 }
 
-const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-3.5-flash'];
+const GEMINI_MODELS = ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
 
 // Free slugs move; these are checked against GET /api/v1/models. `openrouter/free`
 // is the router's own auto-free model and is tried first.
@@ -48,7 +48,11 @@ async function callGemini(env: Env, system: string, messages: LlmMessage[], json
       return await callGeminiModel(key, model, system, messages, json, signal);
     } catch (e) {
       lastError = e instanceof Error ? e.message : String(e);
-      if (!/404|not found|no longer available/i.test(lastError)) throw e;
+      // An overloaded model (503) or a spent quota (429) is a reason to try the
+      // next slug, not to fail the whole chain. Only a bad key/request stops us.
+      const retryable = /404|not found|no longer available|503|429|500|overloaded|high demand|unavailable/i.test(lastError);
+      const fatal = /API key not valid|API_KEY_INVALID|permission denied|403/i.test(lastError);
+      if (!retryable || fatal) throw e;
     }
   }
   throw new Error(lastError);
@@ -159,7 +163,7 @@ type Chain = { name: string; model: string; call: () => Promise<string> };
 
 // Per-isolate circuit breaker: a provider that just failed is skipped for five
 // minutes, so one dead free tier does not cost every request its timeout.
-const COOLDOWN_MS = 5 * 60 * 1000;
+const COOLDOWN_MS = 45 * 1000;
 const openUntil = new Map<string, number>();
 const isOpen = (name: string) => (openUntil.get(name) || 0) > Date.now();
 const markFailed = (name: string) => openUntil.set(name, Date.now() + COOLDOWN_MS);
@@ -191,7 +195,13 @@ export async function complete(
     const builder = builders[name];
     if (!builder) continue;
     if (!opts.exact && isOpen(name) && order.length > 1) {
-      attempts.push(`${name}: skipped (cooling down)`);
+      // Break glass: if every provider is benched, retry them anyway. A single
+      // transient 503 used to bench the whole chain and the OS went silent.
+      if (openUntil.size >= chain.length) openUntil.clear();
+      if (openUntil.has(name)) {
+        attempts.push(`${name}: skipped (cooling down)`);
+        continue;
+      }
       continue;
     }
     try {

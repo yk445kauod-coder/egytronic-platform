@@ -4,6 +4,7 @@ import { sessionByRunToken } from '../_lib/db';
 import * as system from '../_lib/handlers/system';
 import * as agents from '../_lib/handlers/agents';
 import * as work from '../_lib/handlers/work';
+import * as council from '../_lib/handlers/council';
 import * as chat from '../_lib/handlers/chat';
 import * as catalog from '../_lib/handlers/catalog';
 import * as site from '../_lib/handlers/site';
@@ -84,6 +85,11 @@ const routes: [string, string, Handler][] = [
   ['GET', 'preview/:sid/:rest', runtime.preview],
   ['POST', 'tasks/:id/run', runtime.startTaskRun],
   ['POST', 'webby', runtime.webbyBuild],
+
+  // ── council (war room) ─────────────────────────────────────────────
+  ['POST', 'council', council.convene],
+  ['GET', 'council', council.listCouncil],
+  ['POST', 'council/:id/approve', council.approve],
 
   // ── integrations vault ──────────────────────────────────────────────────
   ['GET', 'integrations', vault.listIntegrations],
