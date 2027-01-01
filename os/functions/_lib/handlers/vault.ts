@@ -65,38 +65,59 @@ export async function saveIntegration({ request, env }: Ctx) {
 }
 
 async function probe(provider: string, secret: Record<string, string>, meta: any): Promise<{ ok: boolean; detail: string; meta?: any }> {
+  // The body is parsed whole. Slicing it to 400 chars turned every provider
+  // reply into "Unterminated string in JSON at position 400", which hid the
+  // real status message the provider was sending back.
   const get = async (url: string, headers: Record<string, string>) => {
     const res = await fetch(url, { headers: { ...headers, 'user-agent': 'egytronic-os' }, signal: AbortSignal.timeout(12000) });
-    const text = (await res.text()).slice(0, 400);
-    return { status: res.status, text };
+    const text = await res.text();
+    let data: any = null;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+    const message = data?.message || data?.error?.message || data?.error || text.slice(0, 200);
+    return { status: res.status, text, data, message: typeof message === 'string' ? message : JSON.stringify(message).slice(0, 200) };
   };
   switch (provider) {
     case 'github': {
       const r = await get('https://api.github.com/user', { authorization: `Bearer ${secret.token}`, accept: 'application/vnd.github+json' });
-      return { ok: r.status === 200, detail: r.status === 200 ? `signed in as ${JSON.parse(r.text).login}` : `HTTP ${r.status}` };
+      return { ok: r.status === 200, detail: r.status === 200 ? `signed in as ${r.data?.login}` : `HTTP ${r.status}: ${r.message}` };
     }
     case 'neon': {
-      const r = await get('https://console.neon.tech/api/v2/projects', { authorization: `Bearer ${secret.api_key}`, accept: 'application/json' });
-      if (r.status !== 200) return { ok: false, detail: `HTTP ${r.status}` };
-      const projects = JSON.parse(r.text).projects || [];
+      // Newer Neon accounts reject /projects without org_id, which read as a
+      // broken key. Verify the token on users/me first, then scope by org.
+      const me = await get('https://console.neon.tech/api/v2/users/me', { authorization: `Bearer ${secret.api_key}`, accept: 'application/json' });
+      if (me.status !== 200) return { ok: false, detail: `HTTP ${me.status}: ${me.message}` };
+      const orgs = await get('https://console.neon.tech/api/v2/organizations', { authorization: `Bearer ${secret.api_key}`, accept: 'application/json' });
+      const orgId = orgs.data?.organizations?.[0]?.id;
+      const r = await get(`https://console.neon.tech/api/v2/projects${orgId ? `?org_id=${encodeURIComponent(orgId)}` : ''}`, { authorization: `Bearer ${secret.api_key}`, accept: 'application/json' });
+      if (r.status !== 200) return { ok: true, detail: `token ok (${me.data?.email || 'account'}), projects: HTTP ${r.status}: ${r.message}` };
+      const projects = r.data?.projects || [];
       return { ok: true, detail: `${projects.length} project(s)`, meta: { projects: projects.slice(0, 10).map((p: any) => ({ id: p.id, name: p.name, region: p.region_id })) } };
     }
     case 'supabase': {
       const base = secret.url.replace(/\/$/, '');
       const r = await get(`${base}/rest/v1/`, { apikey: secret.service_key, authorization: `Bearer ${secret.service_key}` });
-      return { ok: r.status < 500, detail: `HTTP ${r.status}`, meta: { url: base } };
+      return { ok: r.status < 500, detail: `HTTP ${r.status}: ${r.message}`, meta: { url: base } };
     }
     case 'render': {
       const r = await get('https://api.render.com/v1/services?limit=5', { authorization: `Bearer ${secret.api_key}`, accept: 'application/json' });
-      if (r.status !== 200) return { ok: false, detail: `HTTP ${r.status}` };
-      const list = JSON.parse(r.text) || [];
+      if (r.status !== 200) return { ok: false, detail: `HTTP ${r.status}: ${r.message}` };
+      const list = r.data || [];
       return { ok: true, detail: `${list.length} service(s)`, meta: { services: list.map((s: any) => s.service?.name).filter(Boolean) } };
     }
     case 'cloudflare': {
       const r = await get(`https://api.cloudflare.com/client/v4/accounts/${secret.account_id}/d1/database`, { authorization: `Bearer ${secret.api_token}` });
-      if (r.status !== 200) return { ok: false, detail: `HTTP ${r.status}` };
-      const body = JSON.parse(r.text);
-      return { ok: Boolean(body.success), detail: `${(body.result || []).length} database(s)`, meta: { account_id: secret.account_id } };
+      if (r.status !== 200) return { ok: false, detail: `HTTP ${r.status}: ${r.message}` };
+      const body = r.data || {};
+      const reason = body.errors?.[0]?.message;
+      return {
+        ok: Boolean(body.success),
+        detail: body.success ? `${(body.result || []).length} database(s)` : `HTTP ${r.status}: ${reason || r.message}`,
+        meta: { account_id: secret.account_id },
+      };
     }
     case 'shopify': {
       const shop = secret.shop.replace(/^https?:\/\//, '').replace(/\/$/, '');
