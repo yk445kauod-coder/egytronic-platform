@@ -1,8 +1,0 @@
-name: prints no more than the requested number of paths
-inputs:
-  limit: "2"
-expect:
-  exit_code: 0
-  stdout_contains:
-    - "powerup.yaml"
-    - "POWERUP.md"

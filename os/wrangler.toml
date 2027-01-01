@@ -17,11 +17,9 @@ binding = "AI"
 
 [vars]
 GITHUB_REPO = "yk445kauod-coder/egytronic-platform"
-# Intended chain: gemini,openrouter,pollinations,workers-ai.
-# Runtime order puts the providers that answer from this network first; all four
-# are still wired with fallback. Restore the theoretical order by setting
-# MODEL_CHAIN="gemini,openrouter,pollinations,workers-ai".
-MODEL_CHAIN = "workers-ai,openrouter,gemini,pollinations"
+# Gemini leads because it is the only free provider with headroom today; the
+# rest stay wired as fallbacks. Workers AI exhausts its daily neurons early.
+MODEL_CHAIN = "gemini,openrouter,pollinations,workers-ai"
 BRAND = "egytronic"
 
 # R2 is intentionally not bound: the free R2 tier still requires a payment

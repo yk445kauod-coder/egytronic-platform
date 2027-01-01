@@ -54,7 +54,6 @@ os/
     _lib/handlers/{system,agents,work,chat,catalog}.ts
   web/                    # React + Vite (RTL)
   agents/runner.py        # وكيل GitHub Actions
-  cron-worker/            # Worker بـCron Trigger
   scripts/{seed.py,build_catalog.py}
   wrangler.toml           # مشروع Pages egytronic-os + D1 + AI
 ```
@@ -74,7 +73,6 @@ npx wrangler pages deploy dist --project-name egytronic-os --branch main
 Cron worker:
 
 ```bash
-cd os/cron-worker
 npx wrangler deploy
 npx wrangler secret put CRON_SECRET
 ```
