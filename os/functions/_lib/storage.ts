@@ -15,8 +15,35 @@ export type GetResult = { body: ArrayBuffer | string; contentType: string; provi
 
 const MAX_D1 = 1_800_000;
 const MAX_FILE = 8_000_000;
-
+const TABLE = 'files';
 const SAFE = /[^a-z0-9._/-]+/gi;
+
+// gasBase answers MCP over JSON-RPC on one URL: tools/call, and the payload comes
+// back as JSON inside content[0].text. A row read costs a few seconds, so /f/<key>
+// caches hard in front of it.
+async function mcp(env: Env, tool: string, args: Record<string, unknown>): Promise<any> {
+  const url = String((env as any).GAS_URL || '').trim();
+  if (!url) throw new Error('GAS_URL مش مضبوط');
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${String((env as any).GAS_TOKEN || '')}`,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }),
+    signal: AbortSignal.timeout(25_000),
+  });
+  if (!res.ok) throw new Error(`gasBase ${res.status}`);
+  const body = (await res.json()) as any;
+  if (body.error) throw new Error(String(body.error.message || 'gasBase error'));
+  const text = body?.result?.content?.[0]?.text ?? '{}';
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`gasBase: ${String(text).slice(0, 120)}`);
+  }
+}
 
 export function storageKey(kind: string, tenant: string, name: string): string {
   const ext = (name.match(/\.(png|jpe?g|webp|gif|svg|pdf|mp4|webm|txt|md|csv)$/i) || ['.bin'])[0].toLowerCase();
@@ -25,65 +52,48 @@ export function storageKey(kind: string, tenant: string, name: string): string {
   return base.replace(SAFE, '-').replace(/-+/g, '-');
 }
 
-function gasBase(env: Env): { url: string; token: string } | null {
-  const url = String((env as any).GAS_URL || '').trim();
-  if (!url) return null;
-  return { url: url.replace(/\/$/, ''), token: String((env as any).GAS_TOKEN || '') };
+function hasGas(env: Env): boolean {
+  return Boolean(String((env as any).GAS_URL || '').trim());
 }
 
 export function storageMode(env: Env): 'gas' | 'd1' {
-  return gasBase(env) ? 'gas' : 'd1';
+  return hasGas(env) ? 'gas' : 'd1';
 }
 
 export async function put(env: Env, key: string, bytes: ArrayBuffer, contentType: string): Promise<PutResult> {
   if (bytes.byteLength > MAX_FILE) throw new Error(`الملف أكبر من ${Math.round(MAX_FILE / 1e6)} ميجا`);
 
-  const gas = gasBase(env);
-  if (gas) {
-    const res = await fetch(`${gas.url}?action=put`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${gas.token}` },
-      body: JSON.stringify({
-        key,
-        contentType,
-        dataBase64: base64FromBytes(bytes),
-        folder: String((env as any).GAS_FOLDER || 'egytronic'),
-      }),
-    });
-    if (res.ok) {
-      const data = (await res.json().catch(() => ({}))) as any;
-      if (data?.ok !== false) return { key, provider: 'gas', url: `/f/${key}`, size: bytes.byteLength };
+  if (hasGas(env)) {
+    try {
+      await mcp(env, 'mb_upsert_rows', {
+        table: TABLE,
+        key: 'key',
+        rows: [{ key, content_type: contentType, size: bytes.byteLength, data: base64FromBytes(bytes), created_at: new Date().toISOString() }],
+      });
+      return { key, provider: 'gas', url: `/f/${key}`, size: bytes.byteLength };
+    } catch {
+      // Drive down: keep the upload on the D1 floor rather than lose it.
     }
-    // A broken Drive must not lose the upload: fall through to D1.
   }
 
   if (bytes.byteLength > MAX_D1) throw new Error('الملف كبير للتخزين الاحتياطي — اربط gasBase');
-  const b64 = base64FromBytes(bytes);
   await run(
     env,
     `INSERT INTO os_blobs (key, content_type, size, data, provider) VALUES (?,?,?,?,'d1')
      ON CONFLICT(key) DO UPDATE SET content_type=excluded.content_type, size=excluded.size, data=excluded.data`,
-    key, contentType, bytes.byteLength, b64,
+    key, contentType, bytes.byteLength, base64FromBytes(bytes),
   );
   return { key, provider: 'd1', url: `/f/${key}`, size: bytes.byteLength };
 }
 
 export async function get(env: Env, key: string): Promise<GetResult> {
-  const gas = gasBase(env);
-  if (gas) {
-    const res = await fetch(`${gas.url}?action=get&key=${encodeURIComponent(key)}`, {
-      headers: { authorization: `Bearer ${gas.token}` },
-    });
-    if (res.ok) {
-      const type = res.headers.get('content-type') || '';
-      if (type.includes('application/json')) {
-        const data = (await res.json().catch(() => ({}))) as any;
-        if (data?.dataBase64) {
-          return { body: data.dataBase64, contentType: data.contentType || 'application/octet-stream', provider: 'gas' };
-        }
-      } else {
-        return { body: await res.arrayBuffer(), contentType: type || 'application/octet-stream', provider: 'gas' };
-      }
+  if (hasGas(env)) {
+    try {
+      const q = await mcp(env, 'mb_query_rows', { table: TABLE, where: { key }, limit: 1 });
+      const row = (q.rows || [])[0];
+      if (row?.data) return { body: row.data, contentType: row.content_type || 'application/octet-stream', provider: 'gas' };
+    } catch {
+      // fall through to D1
     }
   }
   const row = await first<any>(env, `SELECT content_type, data FROM os_blobs WHERE key=?`, key);
@@ -92,32 +102,31 @@ export async function get(env: Env, key: string): Promise<GetResult> {
 }
 
 export async function del(env: Env, key: string): Promise<void> {
-  const gas = gasBase(env);
-  if (gas) {
-    await fetch(`${gas.url}?action=del&key=${encodeURIComponent(key)}`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${gas.token}` },
-    }).catch(() => null);
+  if (hasGas(env)) {
+    try {
+      await mcp(env, 'mb_delete_where', { table: TABLE, where: { key } });
+    } catch {
+      /* still clear the floor */
+    }
   }
   await run(env, `DELETE FROM os_blobs WHERE key=?`, key);
 }
 
 export async function list(env: Env, prefix: string): Promise<{ key: string; size: number; at: string }[]> {
-  const gas = gasBase(env);
-  if (gas) {
-    const res = await fetch(`${gas.url}?action=list&prefix=${encodeURIComponent(prefix)}`, {
-      headers: { authorization: `Bearer ${gas.token}` },
-    });
-    if (res.ok) {
-      const data = (await res.json().catch(() => ({}))) as any;
-      if (Array.isArray(data?.files)) {
-        return data.files.map((f: any) => ({ key: String(f.key), size: Number(f.size) || 0, at: String(f.at || '') }));
-      }
+  if (hasGas(env)) {
+    try {
+      const safe = prefix.replace(/[^a-z0-9._/-]/gi, '');
+      const q = await mcp(env, 'mb_sql', {
+        sql: `select key, size, created_at from ${TABLE} where key like '${safe}%' order by created_at desc limit 200`,
+      });
+      return (q.rows || []).map((r: any) => ({ key: String(r.key), size: Number(r.size) || 0, at: String(r.created_at || '') }));
+    } catch {
+      /* fall through */
     }
   }
-  const rows = await first<any>(env, `SELECT count(*) c FROM os_blobs WHERE key LIKE ?`, `${prefix}%`);
-  const all = await import('./db').then((m) => m.all<any>(env, `SELECT key, size, created_at FROM os_blobs WHERE key LIKE ? ORDER BY created_at DESC LIMIT 200`, `${prefix}%`));
-  void rows;
+  const all = await import('./db').then((m) =>
+    m.all<any>(env, `SELECT key, size, created_at FROM os_blobs WHERE key LIKE ? ORDER BY created_at DESC LIMIT 200`, `${prefix}%`),
+  );
   return all.map((r) => ({ key: r.key, size: r.size, at: r.created_at }));
 }
 
