@@ -1,5 +1,5 @@
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { api, ApiError, clearKey, getKey, setKey } from "./api";
 import { useI18n } from "./i18n";
@@ -202,8 +202,8 @@ function Palette({ onClose }: { onClose: () => void }) {
 function Shell({ state, refresh, children }: { state: OsState; refresh: () => void; children: ReactNode }) {
   const { t, locale, toggle } = useI18n();
   const location = useLocation();
+  const nav = useNavigate();
   const [palette, setPalette] = useState(false);
-  const [rail, setRail] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -214,92 +214,30 @@ function Shell({ state, refresh, children }: { state: OsState; refresh: () => vo
     return () => window.removeEventListener("keydown", onKey);
   }, [toggle]);
 
-  useEffect(() => { setRail(false); }, [location.pathname]);
-
   const key = "/" + (location.pathname.split("/")[1] || "");
   const title = t(TITLES[key] || "overview");
-  const counts: Record<string, number> = {
-    agents: state?.counts?.agents, tasks: state?.counts?.tasks_open, approvals: state?.counts?.approvals_pending,
-  };
 
   return (
-    <div className="shell">
-      <div className={`rail-scrim ${rail ? "on" : ""}`} onClick={() => setRail(false)} aria-hidden="true" />
-      <nav className={`rail ${rail ? "open" : ""}`} aria-hidden={!rail && undefined}>
-        <div className="rail-head"><Brand /></div>
-        <div className="rail-scroll">
-          {NAV.map((group) => (
-            <div key={group.group}>
-              <div className="nav-group">{t(group.group)}</div>
-              {group.items.map(([to, label, icon]) => (
-                <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
-                  <Icon name={icon} />
-                  <span>{t(label)}</span>
-                  {counts[label] ? <span className="count">{counts[label]}</span> : null}
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </div>
-        <div className="rail-foot">
-          <div className="health-row">
-            <span>API / D1</span>
-            <span className="flex center gap-s"><i className={`dot ${state ? "up" : "wait"}`} />{state ? t("connected") : t("offline")}</span>
-          </div>
-          <div className="health-row">
-            <span>{t("modelChain")}</span>
-            <span className="mono">{(state?.model_chain || []).length || 4}×</span>
-          </div>
-          <button className="btn ghost sm" onClick={toggle} style={{ justifyContent: "space-between" }}>
-            {locale === "ar" ? "English" : "العربية"} <span className="mono dim">⌥L</span>
-          </button>
-        </div>
-      </nav>
+    <div className="mv-shell">
+      <World backdrop />
 
-      <div className="main">
-        <header className="topbar">
-          <button
-            className="btn ghost icon menu-btn"
-            onClick={() => setRail(true)}
-            aria-label="menu"
-            aria-expanded={rail}
-          >
-            <Icon name="menu" size={18} />
+      <section className="mv-roomview" key={location.pathname}>
+        <header className="mv-rv-head">
+          <button className="mv-btn ghost" onClick={() => nav("/")} title={t("office")}>
+            ← {t("office")}
           </button>
-          <div>
-            <div className="crumb">EGYTRONIC / {title.toUpperCase()}</div>
+          <div className="mv-rv-title">
+            <span className="mono tiny dim">{location.pathname}</span>
+            <strong>{title}</strong>
           </div>
-          <div className="spacer" />
-          <button className="btn ghost sm search-btn" onClick={() => setPalette(true)} style={{ gap: 8 }} aria-label={t("search")}>
-            <Icon name="search" size={13} />
-            <span className="mono tiny dim search-label">{t("search")}</span>
-            <span className="search-kbd"><Kbd>⌘K</Kbd></span>
-          </button>
-          <Clock />
-          <button className="btn ghost icon" onClick={refresh} title={t("refresh")}><Icon name="refresh" size={14} /></button>
-          <button
-            className="btn ghost icon"
-            title={t("logout")}
-            onClick={() => { clearKey(); window.location.href = "/"; window.location.reload(); }}
-          >
-            <Icon name="logout" size={14} />
-          </button>
+          <div className="mv-rv-actions">
+            <span className="mv-chip">{state ? t("connected") : t("offline")}</span>
+            <button className="mv-btn ghost" onClick={toggle}>{locale === "ar" ? "English" : "العربية"}</button>
+            <button className="mv-btn ghost" onClick={() => setPalette(true)}>⌘K</button>
+          </div>
         </header>
-
-        <main className="page">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={location.pathname}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.22, ease }}
-            >
-              <Boundary key={location.pathname}>{children}</Boundary>
-            </motion.div>
-          </AnimatePresence>
-        </main>
-      </div>
+        <div className="mv-rv-body">{children}</div>
+      </section>
 
       {palette && <Palette onClose={() => setPalette(false)} />}
     </div>

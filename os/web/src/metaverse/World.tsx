@@ -6,7 +6,7 @@ import { W, H, buildWorld, hitTest, paintActors, paintStatic, step, type Actor, 
 
 type Live = { slug: string; status: string; task: string };
 
-export default function World() {
+export default function World({ backdrop = false }: { backdrop?: boolean }) {
   const nav = useNavigate();
   const { locale, t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -108,6 +108,25 @@ export default function World() {
   };
 
   const roomAgents = room ? agents.filter((a) => a.department === room.slug) : [];
+
+  if (backdrop) {
+    return (
+      <div className="mv mv-backdrop" aria-hidden="true">
+        <div className="mv-stage">
+          <div className="mv-frame">
+            <canvas ref={canvasRef} width={W} height={H} className="mv-canvas" />
+            <div className="mv-labels">
+              {rooms.map((r) => (
+                <span key={r.slug} className="mv-room" style={{ left: `${(r.x / W) * 100}%`, top: `${(r.y / H) * 100}%` }}>
+                  {r.label}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mv">
