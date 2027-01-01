@@ -223,8 +223,13 @@ def normalize_html(body: str, title: str = "Egytronic", desc: str = "") -> str:
         block = "\n".join(inject)
         if head_close > 0:
             html = html[:head_close] + block + "\n" + html[head_close:]
+        elif re.search(r"<html[^>]*>", html, re.I):
+            # no head at all: give the document one, otherwise meta never lands
+            m_html = re.search(r"<html[^>]*>", html, re.I)
+            head = f"<head><meta charset=\"utf-8\">\n{block}\n</head>"
+            html = html[: m_html.end()] + "\n" + head + html[m_html.end():]
         else:
-            html = html.replace("</html>", block + "\n</html>")
+            html = block + "\n" + html
     return html
 
 

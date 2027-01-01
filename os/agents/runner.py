@@ -448,8 +448,27 @@ def run_builder(s: Session) -> tuple[str, bool]:
         "content": f"# {title}\n\n{brief}\n\n## الملفات\n" + "\n".join(f"- {f['path']} ({f['bytes']} bytes)" for f in files) + "\n",
         "author": "webby",
     })
-    build_gate(s, capability)
     verify_and_repair(s, system, title, brief, capability)
+    gate = build_gate(s, capability)
+    attempts = 0
+    while gate["passed"] < gate["total"] and attempts < 2:
+        attempts += 1
+        s.status(f"الجيت فشل ({gate['passed']}/{gate['total']}) — إصلاح تلقائي {attempts}", "webby-build")
+        for path, body in list(s.files.items()):
+            if path.endswith(".html"):
+                fixed = sandbox.normalize_html(body, title=title, desc=brief[:150])
+                if fixed != body:
+                    s.files[path] = fixed
+                    s.tool("write_file", {"path": path, "content": fixed, "author": "webby-normalize"})
+        gate = build_gate(s, capability)
+
+    if gate["passed"] < gate["total"]:
+        s.emit("gate_blocked", {"gate": gate, "attempts": attempts})
+        return (
+            f"التسليم متوقف: {gate['total'] - gate['passed']} فحص/فحوص فشلت بعد {attempts} محاولة إصلاح. "
+            + "; ".join(f"{c['step']}: {str(c.get('out'))[:80]}" for c in gate["checks"] if not c["ok"]),
+            False,
+        )
     review_artifacts(s)
     return f"بُني {len(files)} ملفاً: " + ", ".join(f["path"] for f in files), True
 
