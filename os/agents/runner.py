@@ -310,51 +310,63 @@ def clean_brief(text: str) -> str:
 def build_gate(s: Session, capability: str) -> dict:
     """Run what we wrote. A file that never executed is a guess, not a delivery.
 
-    sandbox.run_shell returns a flat dict: {ok, code, output} or {ok, error}.
+    The runner shares a filesystem with the filesystem MCP server, so the gate
+    reads and executes files directly instead of asking a shell to find them.
     """
     checks: list[dict] = []
-    # The filesystem MCP server and run_shell do not agree on cwd, so every
-    # command resolves its file by search under the session's own tree.
-    base = sandbox._root(s.id)  # noqa: SLF001 - TMPDIR differs on the runner
+    root = sandbox._root(s.id)  # noqa: SLF001
+    on_disk = sorted(os.listdir(root)) if os.path.isdir(root) else []
 
-    def run(cmd: str, step: str) -> bool:
-        res = s.tool("run_shell", {"cmd": cmd, "timeout": 120, "author": "webby-build"})
-        ok = bool(res.get("ok"))
-        checks.append({
-            "step": step,
-            "ok": ok,
-            "code": res.get("code"),
-            "out": str(res.get("output") or res.get("error") or "")[:240],
-        })
-        return ok
+    def record(step: str, ok: bool, code, out: str) -> None:
+        checks.append({"step": step, "ok": ok, "code": code, "out": out[:240]})
+
+    def path_of(name: str) -> str | None:
+        for candidate in (name, os.path.join("workspace", name), os.path.join("site", name)):
+            full = os.path.join(root, candidate)
+            if os.path.isfile(full):
+                return full
+        return None
 
     for name in [p for p in s.files if p.endswith((".js", ".mjs", ".cjs"))][:4]:
-        run(f'F=$(find {base} -name "{name}" -print -quit); test -n "$F" && node --check "$F"', f"node --check {name}")
+        full = path_of(name)
+        if not full:
+            record(f"node --check {name}", False, None, f"not found; root has {on_disk[:12]}")
+            continue
+        res = s.tool("run_shell", {"cmd": f'node --check "{full}"', "timeout": 120, "author": "webby-build"})
+        record(f"node --check {name}", bool(res.get("ok")), res.get("code"), str(res.get("output") or res.get("error") or ""))
 
     if "package.json" in s.files:
-        if run(f'D=$(dirname "$(find {base} -name package.json -print -quit)"); cd "$D" && npm install --no-audit --no-fund', "npm install"):
-            run(f'D=$(dirname "$(find {base} -name package.json -print -quit)"); cd "$D" && npm run build', "npm run build")
+        full = path_of("package.json")
+        if full:
+            folder = os.path.dirname(full)
+            res = s.tool("run_shell", {"cmd": f'cd "{folder}" && npm install --no-audit --no-fund', "timeout": 300, "author": "webby-build"})
+            record("npm install", bool(res.get("ok")), res.get("code"), str(res.get("output") or res.get("error") or ""))
+            if res.get("ok"):
+                res = s.tool("run_shell", {"cmd": f'cd "{folder}" && npm run build', "timeout": 300, "author": "webby-build"})
+                record("npm run build", bool(res.get("ok")), res.get("code"), str(res.get("output") or res.get("error") or ""))
 
-    if "index.html" in s.files:
-        # base64 keeps the checker free of shell quoting entirely
-        src = """import json, sys
-d = open(sys.argv[1], encoding="utf-8").read()
-rtl = ('dir="rtl"' in d) or ("dir='rtl'" in d)
-lang = ('lang="ar"' in d) or ("lang='ar'" in d)
-viewport = 'name="viewport"' in d
-desc = 'name="description"' in d
-print(json.dumps({"bytes": len(d), "rtl": rtl, "lang": lang, "viewport": viewport, "desc": desc}, ensure_ascii=False))
-sys.exit(0 if (rtl and lang and viewport and desc and len(d) > 400) else 3)
-"""
-        blob = base64.b64encode(src.encode()).decode()
-        run(
-            f'F=$(find {base} -name index.html -print -quit); test -n "$F" && '
-            f'python3 -c "import base64;exec(base64.b64decode(\'{blob}\').decode())" "$F"',
-            "html structure",
-        )
+    html = path_of("index.html")
+    if html:
+        try:
+            body = open(html, encoding="utf-8").read()
+            rtl = ('dir="rtl"' in body) or ("dir='rtl'" in body)
+            lang = ('lang="ar"' in body) or ("lang='ar'" in body)
+            viewport = 'name="viewport"' in body
+            desc = 'name="description"' in body
+            big = len(body) > 400
+            record(
+                "html structure",
+                rtl and lang and viewport and desc and big,
+                0 if (rtl and lang and viewport and desc and big) else 3,
+                json.dumps({"bytes": len(body), "rtl": rtl, "lang": lang, "viewport": viewport, "desc": desc}),
+            )
+        except Exception as exc:  # noqa: BLE001
+            record("html structure", False, None, str(exc)[:200])
+    elif "index.html" in s.files:
+        record("html structure", False, None, f"index.html not on disk; root has {on_disk[:12]}")
 
     passed = sum(1 for c in checks if c["ok"])
-    s.emit("build", {"capability": capability, "checks": checks, "passed": passed, "total": len(checks)})
+    s.emit("build", {"capability": capability, "checks": checks, "passed": passed, "total": len(checks), "root": on_disk[:12]})
     s.status(f"تحقق التنفيذ: {passed}/{len(checks)} فحوص ناجحة")
     return {"passed": passed, "total": len(checks), "checks": checks}
 
