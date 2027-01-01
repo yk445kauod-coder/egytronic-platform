@@ -39,13 +39,13 @@ async function withTimeout<T>(ms: number, fn: (signal: AbortSignal) => Promise<T
   }
 }
 
-async function callGemini(env: Env, system: string, messages: LlmMessage[], json: boolean, signal: AbortSignal): Promise<string> {
+async function callGemini(env: Env, system: string, messages: LlmMessage[], json: boolean, signal: AbortSignal, maxTokens = 2048): Promise<string> {
   const key = env.GEMINI_API_KEY;
   if (!key) throw new Error('no GEMINI_API_KEY');
   let lastError = 'no gemini model tried';
   for (const model of GEMINI_MODELS) {
     try {
-      return await callGeminiModel(key, model, system, messages, json, signal);
+      return await callGeminiModel(key, model, system, messages, json, signal, maxTokens);
     } catch (e) {
       lastError = e instanceof Error ? e.message : String(e);
       // An overloaded model (503) or a spent quota (429) is a reason to try the
@@ -58,7 +58,7 @@ async function callGemini(env: Env, system: string, messages: LlmMessage[], json
   throw new Error(lastError);
 }
 
-async function callGeminiModel(key: string, model: string, system: string, messages: LlmMessage[], json: boolean, signal: AbortSignal): Promise<string> {
+async function callGeminiModel(key: string, model: string, system: string, messages: LlmMessage[], json: boolean, signal: AbortSignal, maxTokens = 2048): Promise<string> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
   const contents = messages
     .filter((m) => m.role !== 'system')
@@ -70,7 +70,7 @@ async function callGeminiModel(key: string, model: string, system: string, messa
     body: JSON.stringify({
       systemInstruction: system ? { parts: [{ text: system }] } : undefined,
       contents,
-      generationConfig: { temperature: 0.4, maxOutputTokens: 2048, ...(json ? { responseMimeType: 'application/json' } : {}) },
+      generationConfig: { temperature: 0.4, maxOutputTokens: maxTokens, ...(json ? { responseMimeType: 'application/json' } : {}) },
     }),
   });
   if (!res.ok) throw new Error(`gemini ${res.status}: ${(await res.text()).slice(0, 180)}`);
@@ -172,7 +172,15 @@ const markOk = (name: string) => openUntil.delete(name);
 // Free-tier fallback chain: Gemini -> OpenRouter (:free) -> Pollinations -> Workers AI.
 export async function complete(
   env: Env,
-  opts: { system?: string; messages: LlmMessage[]; json?: boolean; prefer?: string; timeoutMs?: number; exact?: boolean },
+  opts: {
+    system?: string;
+    messages: LlmMessage[];
+    json?: boolean;
+    prefer?: string;
+    timeoutMs?: number;
+    exact?: boolean;
+    maxTokens?: number;
+  },
 ): Promise<LlmResult> {
   const system = opts.system || '';
   const json = Boolean(opts.json);
@@ -182,7 +190,7 @@ export async function complete(
     .filter(Boolean);
 
   const builders: Record<string, Chain> = {
-    gemini: { name: 'gemini', model: 'gemini-flash-latest', call: () => withTimeout(opts.timeoutMs ?? 8000, (s) => callGemini(env, system, opts.messages, json, s)) },
+    gemini: { name: 'gemini', model: 'gemini-flash-latest', call: () => withTimeout(opts.timeoutMs ?? 8000, (s) => callGemini(env, system, opts.messages, json, s, opts.maxTokens)) },
     openrouter: { name: 'openrouter', model: 'openrouter/free', call: () => withTimeout(opts.timeoutMs ?? 40000, (s) => callOpenRouter(env, system, opts.messages, json, s)) },
     pollinations: { name: 'pollinations', model: 'openai', call: () => withTimeout(opts.timeoutMs ?? 25000, (s) => callPollinations(env, system, opts.messages, s)) },
     'workers-ai': { name: 'workers-ai', model: WORKERS_MODEL, call: () => withTimeout(opts.timeoutMs ?? 20000, () => callWorkersAi(env, system, opts.messages)) },

@@ -9,6 +9,8 @@ import * as sites from '../_lib/handlers/sites';
 import * as bookings from '../_lib/handlers/bookings';
 import * as clients from '../_lib/handlers/clients';
 import * as extract from '../_lib/handlers/extract';
+import * as requirements from '../_lib/handlers/requirements';
+import * as builder from '../_lib/handlers/builder';
 import * as chat from '../_lib/handlers/chat';
 import * as catalog from '../_lib/handlers/catalog';
 import * as site from '../_lib/handlers/site';
@@ -89,6 +91,12 @@ const routes: [string, string, Handler][] = [
   ['GET', 'preview/:sid/:rest', runtime.preview],
   ['POST', 'tasks/:id/run', runtime.startTaskRun],
   ['POST', 'webby', runtime.webbyBuild],
+
+  // ── intake → requirements.md → build ──────────────────────────────────
+  ['POST', 'requirements/chat', requirements.chat],
+  ['GET', 'requirements', requirements.list],
+  ['GET', 'requirements/one', requirements.get],
+  ['POST', 'build', builder.build],
 
   // ── menu engine ───────────────────────────────────────────────────────
   ['POST', 'extract', extract.extract],

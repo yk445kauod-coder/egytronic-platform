@@ -34,11 +34,19 @@ export async function extract({ env, request }: Ctx) {
   }
 
   let parsed: any = {};
-  try {
-    const raw = await complete(env, { system: SYSTEM, messages: [{ role: 'user', content: payload }], json: true, prefer: 'gemini' });
-    parsed = extractJson(raw) || {};
-  } catch (e) {
-    return fail(e instanceof Error ? e.message : String(e), 502, 'extract_failed');
+  // A PDF or a photo was already turned into this JSON by the vision model, so
+  // asking a second model to read its own output loses items. Parse it directly
+  // and only fall back to a text pass when that fails.
+  const direct = kind === 'pdf' || kind === 'image' ? extractJson(payload) : null;
+  if (direct && Array.isArray(direct.items) && direct.items.length) {
+    parsed = direct;
+  } else {
+    try {
+      const raw = await complete(env, { system: SYSTEM, messages: [{ role: 'user', content: payload }], json: true, prefer: 'gemini' });
+      parsed = extractJson(raw) || {};
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : String(e), 502, 'extract_failed');
+    }
   }
 
   const items = (Array.isArray(parsed.items) ? parsed.items : [])
