@@ -1,0 +1,201 @@
+import { complete, extractJson } from './llm';
+import { run, first } from './db';
+import { id, now, type Env } from './http';
+
+export type SiteContent = {
+  title: string;
+  headline: string;
+  sub: string;
+  cta: string;
+  phone?: string;
+  items: { name: string; price: string; note: string }[];
+  steps: { title: string; text: string }[];
+  faq: { q: string; a: string }[];
+};
+
+const SYSTEM = `أنت كاتب محتوى عربي لمشاريع صغيرة في مصر. تكتب بلغة بسيطة ومباشرة، بلا مبالغات ولا وعود.
+أعد JSON فقط بهذا الشكل:
+{"title":"اسم النشاط","headline":"جملة بيعية واحدة","sub":"سطرين شرح","cta":"نص الزرار","phone":"رقم واتساب دولي أو فراغ",
+ "items":[{"name":"خدمة","price":"السعر","note":"سطر توضيحي"}],
+ "steps":[{"title":"خطوة","text":"سطر"}],
+ "faq":[{"q":"سؤال","a":"جواب"}]}
+قواعد: من 4 إلى 6 خدمات، 3 خطوات، 4 أسئلة. لو البريف مش محدد الأسعار اكتب "حسب الطلب" بدل ما تخترع رقم. لا تكتب أي رقم هاتف غير موجود في البريف.`;
+
+function esc(value: string): string {
+  return String(value || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+}
+
+export function slugify(text: string): string {
+  const base = String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  return `${base || 'site'}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+// The page is assembled here, not by the model: one layout that is known to
+// render on a phone, in Arabic, with the brand colours. The model only supplies
+// words. Anything it invents that cannot be verified is left out of the page.
+export function renderSite(c: SiteContent): string {
+  const phone = (c.phone || '').replace(/[^0-9]/g, '');
+  const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent('عايز أحجز / أستفسر')}` : '#contact';
+  const items = (c.items || [])
+    .slice(0, 6)
+    .map(
+      (i) => `<article class="card"><h3>${esc(i.name)}</h3><p class="price">${esc(i.price)}</p><p class="note">${esc(i.note)}</p></article>`,
+    )
+    .join('\n');
+  const steps = (c.steps || [])
+    .slice(0, 3)
+    .map((s) => `<article class="card step"><h3>${esc(s.title)}</h3><p class="note">${esc(s.text)}</p></article>`)
+    .join('\n');
+  const faq = (c.faq || [])
+    .slice(0, 4)
+    .map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`)
+    .join('\n');
+
+  return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(c.title)}</title>
+<meta name="description" content="${esc(c.sub)}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--orange:#ff6a00;--paper:#0b0b0e;--card:#14141a;--line:#26262f;--muted:#9a9aa5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:#f4f4f6;font-family:'Alexandria',system-ui,sans-serif;line-height:1.8;padding-bottom:76px}
+.wrap{width:min(1080px,92vw);margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;font-size:18px}
+.brand i{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--orange);margin-inline-end:8px}
+.btn{background:var(--orange);color:#0a0a0c;text-decoration:none;font-weight:700;padding:11px 20px;border-radius:10px;display:inline-block}
+.hero{padding:56px 0 40px;display:grid;gap:20px}
+h1{font-size:clamp(28px,5vw,50px);line-height:1.25;margin:0;font-weight:800}
+.sub{color:var(--muted);margin:0;max-width:60ch}
+section{padding:46px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(20px,3vw,28px);margin:0 0 20px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin:0 0 6px;font-size:17px}
+.price{color:var(--orange);font-size:21px;font-weight:800;margin:0}
+.note{color:var(--muted);font-size:13px;margin:6px 0 0}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:600}
+details p{color:var(--muted);font-size:14px;margin:8px 0 0}
+footer{padding:32px 0 50px;color:var(--muted);font-size:12px}
+.sticky{position:fixed;inset-inline:0;bottom:0;background:rgba(10,10,12,.95);border-top:1px solid var(--line);padding:10px;display:flex;justify-content:center}
+.sticky .btn{width:min(520px,92vw);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="brand"><i></i>${esc(c.title)}</div><a class="btn" href="${wa}">${esc(c.cta || 'تواصل معنا')}</a></header>
+<div class="hero"><h1>${esc(c.headline)}</h1><p class="sub">${esc(c.sub)}</p><div><a class="btn" href="${wa}">${esc(c.cta || 'تواصل معنا')}</a></div></div>
+<section><h2>الخدمات والأسعار</h2><div class="grid">${items}</div></section>
+<section><h2>إزاي تبدأ؟</h2><div class="grid">${steps}</div></section>
+<section><h2>أسئلة شائعة</h2>${faq}</section>
+<footer>صفحة من إنتاج Egytronic · ${esc(c.title)}</footer>
+</div>
+<div class="sticky"><a class="btn" href="${wa}">${esc(c.cta || 'تواصل معنا')}</a></div>
+</body>
+</html>`;
+}
+
+export function checkSite(html: string): { ok: boolean; problems: string[] } {
+  const problems: string[] = [];
+  if (!/^<!doctype html>/i.test(html.trim())) problems.push('missing doctype');
+  if (!/dir="rtl"/.test(html)) problems.push('missing dir=rtl');
+  if (!/lang="ar"/.test(html)) problems.push('missing lang=ar');
+  if (!/name="viewport"/.test(html)) problems.push('missing viewport');
+  if (html.length < 2500) problems.push(`too small (${html.length} bytes)`);
+  if (!/<section/.test(html)) problems.push('no sections');
+  return { ok: problems.length === 0, problems };
+}
+
+function normalise(raw: any): SiteContent | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const items = raw.items || raw.services || raw.prices || raw.offers;
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const clean = (v: any) => String(v ?? '').trim();
+  return {
+    title: clean(raw.title || raw.business || raw.name),
+    headline: clean(raw.headline || raw.h1 || raw.tagline),
+    sub: clean(raw.sub || raw.description),
+    cta: clean(raw.cta || raw.button),
+    phone: clean(raw.phone || raw.whatsapp),
+    items: items.slice(0, 6).map((i: any) => ({
+      name: clean(i.name || i.service || i.title),
+      price: clean(i.price || i.cost || 'حسب الطلب'),
+      note: clean(i.note || i.detail || i.description),
+    })),
+    steps: (Array.isArray(raw.steps) ? raw.steps : []).slice(0, 3).map((s: any) => ({
+      title: clean(s.title || s.name),
+      text: clean(s.text || s.detail || s.description),
+    })),
+    faq: (Array.isArray(raw.faq) ? raw.faq : []).slice(0, 4).map((f: any) => ({
+      q: clean(f.q || f.question),
+      a: clean(f.a || f.answer),
+    })),
+  };
+}
+
+export async function buildSite(env: Env, brief: string, opts: { slug?: string; title?: string } = {}) {
+  let parsed: SiteContent | null = null;
+  let lastText = '';
+  let model = '';
+  for (let attempt = 0; attempt < 2 && !parsed; attempt += 1) {
+    const res = await complete(env, {
+      system: SYSTEM,
+      messages: [
+        { role: 'user', content: brief },
+        ...(attempt > 0 ? [{ role: 'user' as const, content: 'أعد نفس المحتوى كـJSON صحيح فقط، بمفتاح items يحتوي 4 خدمات على الأقل.' }] : []),
+      ],
+      json: true,
+      prefer: 'gemini',
+      timeoutMs: 45000,
+    });
+    lastText = String(res.text || '');
+    model = res.model || res.provider || '';
+    parsed = normalise(extractJson(lastText));
+  }
+  if (!parsed) {
+    throw new Error(`النموذج رجّع محتوى ناقص — مفيش خدمات. آخر رد: ${lastText.slice(0, 160)}`);
+  }
+  if (!parsed.headline) parsed.headline = parsed.title || 'خدماتنا وأسعارنا';
+  const html = renderSite(parsed);
+  const check = checkSite(html);
+  if (!check.ok) throw new Error(`الصفحة ما عدّتش الفحص: ${check.problems.join(', ')}`);
+
+  const slug = opts.slug || slugify(opts.title || parsed.title);
+  const siteId = id('site');
+  const url = `/s/${slug}`;
+  await run(
+    env,
+    `INSERT INTO os_sites (id, slug, title, brief, html, status, url, model, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    siteId,
+    slug,
+    parsed.title || opts.title || slug,
+    brief,
+    html,
+    'published',
+    url,
+    model,
+    now(),
+    now(),
+  );
+  return { site_id: siteId, slug, url, title: parsed.title, bytes: html.length, check };
+}
+
+export async function siteBySlug(env: Env, slug: string) {
+  return first<{ html: string; title: string; created_at: string }>(
+    env,
+    `SELECT html, title, created_at FROM os_sites WHERE slug=?`,
+    slug,
+  );
+}

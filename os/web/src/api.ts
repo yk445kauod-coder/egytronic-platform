@@ -101,6 +101,8 @@ export const api = {
   sessionFile: (id: string, path: string) => get(`sessions/${id}/files/${path}`),
   runTask: (id: string, body: unknown = {}) => post(`tasks/${id}/run`, body),
   webby: (body: unknown) => post("webby", body),
+  sites: () => get("sites"),
+  buildSite: (brief: string) => post("sites", { brief }),
   council: () => get("council"),
   convene: (brief: string) => post("council", { brief }),
   approveCouncil: (id: string) => post(`council/${id}/approve`, {}),

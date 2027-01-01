@@ -6,11 +6,8 @@ import { useI18n } from "./i18n";
 import { Icon, Kbd, ToastProvider, useToast } from "./components/ui";
 import Overview from "./pages/Overview";
 import Office from "./pages/Office";
-import World from "./metaverse/World";
-import Office3D from "./metaverse3d/Office3D";
-import Office3D from "./metaverse3d/Office3D";
-import Kortix from "./copilot/Kortix";
 import WarRoom from "./pages/WarRoom";
+import Build from "./pages/Build";
 import Chat from "./pages/Chat";
 import Agents from "./pages/Agents";
 import Kanban from "./pages/Kanban";
@@ -224,7 +221,6 @@ function Shell({ state, refresh, children }: { state: OsState; refresh: () => vo
 
   return (
     <div className="mv-shell">
-      <World backdrop />
 
       <section className="mv-roomview" key={location.pathname}>
         <header className="mv-rv-head">
@@ -278,15 +274,13 @@ function App() {
   }
   if (!authed) return <Login onDone={() => refresh()} />;
 
-  if (location.pathname === "/") return <Office3D />;
-  if (location.pathname === "/office2d") return <World />;
-
   return (
     <Shell state={state} refresh={refresh}>
       <Routes>
+        <Route path="/" element={<Build />} />
+        <Route path="/build" element={<Build />} />
         <Route path="/overview" element={<Overview ctx={ctx} />} />
         <Route path="/chat" element={<Chat ctx={ctx} />} />
-        <Route path="/kortix" element={<Kortix />} />
         <Route path="/warroom" element={<WarRoom />} />
         <Route path="/agents" element={<Agents ctx={ctx} />} />
         <Route path="/agents/:slug" element={<Agents ctx={ctx} />} />
