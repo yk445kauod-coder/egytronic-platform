@@ -9,6 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@copilotkit/react-core": "^1.93.2",
+    "@copilotkit/react-ui": "^1.93.2",
+    "@copilotkit/runtime": "^1.93.2",
     "framer-motion": "^15.0.3",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",

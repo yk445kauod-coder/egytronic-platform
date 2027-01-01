@@ -314,7 +314,14 @@ def build_gate(s: Session, capability: str) -> dict:
     reads and executes files directly instead of asking a shell to find them.
     """
     checks: list[dict] = []
-    root = sandbox._root(s.id)  # noqa: SLF001
+    # write_file is handled by the Pages function (D1 artifacts), so nothing is
+    # on this disk yet: materialise the session files first, then execute them.
+    root = os.path.join(sandbox._root(s.id), "_gate")  # noqa: SLF001
+    for name, content in s.files.items():
+        target = os.path.join(root, str(name).lstrip("/").replace("..", "_"))
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "w", encoding="utf-8") as handle:
+            handle.write(content)
     on_disk = sorted(os.listdir(root)) if os.path.isdir(root) else []
 
     def record(step: str, ok: bool, code, out: str) -> None:
