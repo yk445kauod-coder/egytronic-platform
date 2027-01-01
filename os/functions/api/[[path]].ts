@@ -11,6 +11,7 @@ import * as clients from '../_lib/handlers/clients';
 import * as extract from '../_lib/handlers/extract';
 import * as requirements from '../_lib/handlers/requirements';
 import * as builder from '../_lib/handlers/builder';
+import * as parsetext from '../_lib/handlers/parsetext';
 import * as chat from '../_lib/handlers/chat';
 import * as catalog from '../_lib/handlers/catalog';
 import * as site from '../_lib/handlers/site';
@@ -97,6 +98,7 @@ const routes: [string, string, Handler][] = [
   ['GET', 'requirements', requirements.list],
   ['GET', 'requirements/one', requirements.get],
   ['POST', 'build', builder.build],
+  ['POST', 'parse/text', parsetext.text],
 
   // ── menu engine ───────────────────────────────────────────────────────
   ['POST', 'extract', extract.extract],

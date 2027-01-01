@@ -1894,3 +1894,13 @@ button.list-row:last-child { border-bottom: 0; }
 .chat-bar { display: flex; gap: 8px; margin-top: 10px; }
 .chat-bar input { flex: 1; background: #0a0a0d; border: 1px solid #26262e; border-radius: 10px; padding: 10px 12px; color: #f2f2f4; font: inherit; }
 .md { white-space: pre-wrap; font-size: 12.5px; line-height: 1.75; background: #0a0a0d; border: 1px solid #202027; border-radius: 12px; padding: 12px; max-height: 380px; overflow: auto; direction: rtl; }
+
+.menu-form { display: grid; gap: 10px; max-width: 720px; }
+.menu-form input, .menu-form textarea { background: #0a0a0d; border: 1px solid #26262e; border-radius: 10px; padding: 10px 12px; color: #f2f2f4; font: inherit; }
+.bar { height: 6px; background: #1b1b21; border-radius: 999px; overflow: hidden; }
+.bar > div { height: 100%; background: #ff6a00; transition: width .2s; }
+.menu-out { margin-top: 18px; max-width: 760px; }
+.tag { font-size: 11px; color: #ff6a00; border: 1px solid #3a2416; border-radius: 6px; padding: 1px 6px; margin-inline-end: 6px; }
+.notice { margin-top: 18px; max-width: 720px; background: #17130e; border: 1px solid #3a2a17; border-radius: 14px; padding: 16px; }
+.notice h3 { margin: 0 0 6px; color: #ffb27a; }
+.notice-img img { max-width: 100%; border-radius: 10px; margin: 10px 0; display: block; }

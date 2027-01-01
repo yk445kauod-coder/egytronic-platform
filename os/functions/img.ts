@@ -9,9 +9,16 @@ export const onRequest = async (context: any): Promise<Response> => {
   const width = Math.min(1600, Math.max(256, Number(url.searchParams.get('w')) || 1024));
   const height = Math.min(1600, Math.max(256, Number(url.searchParams.get('h')) || 640));
   const seed = Number(url.searchParams.get('seed')) || 0;
+  // Free/cheapest image models only. Anything the caller sends outside this list
+  // falls back to flux instead of quietly spending the owner's balance.
+  // Names must be aliases the API accepts: flux is flux.1-schnell at 0.002 pollen,
+  // the cheapest text-to-image model, then moss-image at the same price.
+  const FREE = new Set(['flux', 'openmoss/moss-image', 'zimage', 'z-image', 'z-image-turbo', 'klein']);
+  const wanted = String(url.searchParams.get('m') || 'flux').trim();
+  const model = FREE.has(wanted) ? wanted : 'flux';
   if (prompt.length < 3) return new Response('prompt required', { status: 400 });
 
-  const target = `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?width=${width}&height=${height}${
+  const target = `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?model=${encodeURIComponent(model)}&width=${width}&height=${height}${
     seed ? `&seed=${seed}` : ''
   }`;
   const key = (env as any).POLLINATIONS_API_KEY;

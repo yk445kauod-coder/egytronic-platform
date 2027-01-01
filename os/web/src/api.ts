@@ -104,6 +104,7 @@ export const api = {
   sites: () => get("sites"),
   clients: () => get("clients"),
   extract: (body: unknown) => post("extract", body),
+  parseText: (text: string) => post("parse/text", { text }),
   intake: (body: unknown) => post("requirements/chat", body),
   requirement: (id: string) => get(`requirements/one?id=${id}`),
   buildAgent: (id: string) => post("build", { requirement_id: id }),
