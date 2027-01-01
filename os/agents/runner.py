@@ -308,19 +308,29 @@ def clean_brief(text: str) -> str:
 
 
 def build_gate(s: Session, capability: str) -> dict:
-    """Run what we wrote. A file that never executed is a guess, not a delivery."""
+    """Run what we wrote. A file that never executed is a guess, not a delivery.
+
+    sandbox.run_shell returns a flat dict: {ok, code, output} or {ok, error}.
+    """
     checks: list[dict] = []
-    scripts = [p for p in s.files if p.endswith((".js", ".mjs", ".cjs"))]
-    for path in scripts[:4]:
-        res = s.tool("run_shell", {"cmd": f"node --check {path}", "timeout": 60, "author": "webby-build"})
-        checks.append({"step": f"node --check {path}", "ok": bool(res.get("ok")), "code": res.get("result", {}).get("code")})
+
+    def run(cmd: str, step: str) -> bool:
+        res = s.tool("run_shell", {"cmd": cmd, "timeout": 120, "author": "webby-build"})
+        ok = bool(res.get("ok"))
+        checks.append({
+            "step": step,
+            "ok": ok,
+            "code": res.get("code"),
+            "out": str(res.get("output") or res.get("error") or "")[:240],
+        })
+        return ok
+
+    for path in [p for p in s.files if p.endswith((".js", ".mjs", ".cjs"))][:4]:
+        run(f"node --check {path}", f"node --check {path}")
 
     if "package.json" in s.files:
-        res = s.tool("npm_install", {"author": "webby-build"})
-        checks.append({"step": "npm install", "ok": bool(res.get("ok"))})
-        if res.get("ok"):
-            res = s.tool("npm_run", {"script": "build", "author": "webby-build"})
-            checks.append({"step": "npm run build", "ok": bool(res.get("ok"))})
+        if run("npm install --no-audit --no-fund", "npm install"):
+            run("npm run build", "npm run build")
 
     if "index.html" in s.files:
         # base64 keeps the checker free of shell quoting entirely
@@ -334,10 +344,7 @@ print(json.dumps({"bytes": len(d), "rtl": rtl, "lang": lang, "viewport": viewpor
 sys.exit(0 if (rtl and lang and viewport and desc and len(d) > 400) else 3)
 """
         blob = base64.b64encode(src.encode()).decode()
-        cmd = 'python3 -c "import base64;exec(base64.b64decode(\'%s\').decode())"' % blob
-        res = s.tool("run_shell", {"cmd": cmd, "timeout": 60, "author": "webby-build"})
-        out = str(res.get("result", {}).get("output") or res.get("error") or "")[:200]
-        checks.append({"step": "html structure", "ok": bool(res.get("ok")), "out": out})
+        run('python3 -c "import base64;exec(base64.b64decode(\'%s\').decode())"' % blob, "html structure")
 
     passed = sum(1 for c in checks if c["ok"])
     s.emit("build", {"capability": capability, "checks": checks, "passed": passed, "total": len(checks)})
