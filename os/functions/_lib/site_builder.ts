@@ -8,6 +8,7 @@ export type SiteContent = {
   sub: string;
   cta: string;
   phone?: string;
+  theme?: string;
   items: { name: string; price: string; note: string }[];
   steps: { title: string; text: string }[];
   faq: { q: string; a: string }[];
@@ -18,8 +19,9 @@ const SYSTEM = `أنت كاتب محتوى عربي لمشاريع صغيرة ف
 {"title":"اسم النشاط","headline":"جملة بيعية واحدة","sub":"سطرين شرح","cta":"نص الزرار","phone":"رقم واتساب دولي أو فراغ",
  "items":[{"name":"خدمة","price":"السعر","note":"سطر توضيحي"}],
  "steps":[{"title":"خطوة","text":"سطر"}],
- "faq":[{"q":"سؤال","a":"جواب"}]}
-قواعد: من 4 إلى 6 خدمات، 3 خطوات، 4 أسئلة. لو البريف مش محدد الأسعار اكتب "حسب الطلب" بدل ما تخترع رقم. لا تكتب أي رقم هاتف غير موجود في البريف.`;
+ "faq":[{"q":"سؤال","a":"جواب"}],
+ "theme":"واحد من: night-orange, cream-serif, navy-mint, sand-clay, mono-ink, forest, plum, sky"}
+قواعد: اختر theme حسب نوع النشاط (مطعم/مخبز=cream-serif أو sand-clay، عيادة/خدمة منزلية=sky أو navy-mint، تقني/استوديو=night-orange أو mono-ink، صحة/طبيعة=forest، جمال/فخم=plum). من 4 إلى 6 خدمات، 3 خطوات، 4 أسئلة. لو البريف مش محدد الأسعار اكتب "حسب الطلب" بدل ما تخترع رقم. لا تكتب أي رقم هاتف غير موجود في البريف.`;
 
 function esc(value: string): string {
   return String(value || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
@@ -71,10 +73,45 @@ function faqList(c: SiteContent) {
 
 // Three layouts, one content contract. The model never sees the markup, so a
 // layout can be changed or added without touching the prompt.
-export function renderSite(c: SiteContent, variant: Variant = 'prices'): string {
+export type ThemeName =
+  | 'night-orange' | 'cream-serif' | 'navy-mint' | 'sand-clay'
+  | 'mono-ink' | 'forest' | 'plum' | 'sky';
+
+type Theme = {
+  bg: string; surface: string; line: string; ink: string; muted: string;
+  accent: string; onAccent: string; display: string; body: string;
+  radius: string; border: string; shadow: string;
+};
+
+// Palettes and type pairings borrowed from the look of real landing pages, not
+// invented per run. A brief picks one; the model only names it.
+export const THEMES: Record<ThemeName, Theme> = {
+  'night-orange': { bg:'#0b0b0e', surface:'#14141a', line:'#26262f', ink:'#f4f4f6', muted:'#9a9aa5', accent:'#ff6a00', onAccent:'#0a0a0c', display:'Alexandria', body:'Alexandria', radius:'14px', border:'1px solid', shadow:'none' },
+  'cream-serif': { bg:'#faf6ef', surface:'#fffdf8', line:'#e3d9c9', ink:'#191410', muted:'#7b6f60', accent:'#b4451f', onAccent:'#fff8f0', display:'Amiri', body:'Cairo', radius:'6px', border:'1px solid', shadow:'0 1px 2px rgba(25,20,16,.06)' },
+  'navy-mint': { bg:'#0b1b2b', surface:'#12293d', line:'#1d3d55', ink:'#e8f4f8', muted:'#8fb0c2', accent:'#2ec4b6', onAccent:'#04231f', display:'Tajawal', body:'Tajawal', radius:'10px', border:'1px solid', shadow:'none' },
+  'sand-clay': { bg:'#f4ede3', surface:'#fffaf2', line:'#e0d2bd', ink:'#2b2118', muted:'#7a6753', accent:'#c05621', onAccent:'#fff6ec', display:'Tajawal', body:'Cairo', radius:'20px', border:'1px solid', shadow:'0 8px 24px rgba(43,33,24,.07)' },
+  'mono-ink': { bg:'#ffffff', surface:'#ffffff', line:'#111111', ink:'#111111', muted:'#5b5b5b', accent:'#111111', onAccent:'#ffffff', display:'Alexandria', body:'Cairo', radius:'0px', border:'2px solid', shadow:'none' },
+  'forest': { bg:'#0d1a14', surface:'#14261d', line:'#22402f', ink:'#eaf5ee', muted:'#8fb39d', accent:'#7bd88f', onAccent:'#06200f', display:'Alexandria', body:'Cairo', radius:'12px', border:'1px solid', shadow:'none' },
+  'plum': { bg:'#150f1d', surface:'#211730', line:'#3a2a4d', ink:'#f2ecf9', muted:'#a795bd', accent:'#c084fc', onAccent:'#1b0f2b', display:'Tajawal', body:'Alexandria', radius:'16px', border:'1px solid', shadow:'none' },
+  'sky': { bg:'#f4f8fc', surface:'#ffffff', line:'#d7e3f0', ink:'#0b2545', muted:'#5c7591', accent:'#1d7fd6', onAccent:'#ffffff', display:'Cairo', body:'Cairo', radius:'12px', border:'1px solid', shadow:'0 6px 18px rgba(11,37,69,.08)' },
+};
+
+export const THEME_NAMES = Object.keys(THEMES) as ThemeName[];
+
+function pickTheme(name?: string, seed = ''): ThemeName {
+  if (name && THEMES[name as ThemeName]) return name as ThemeName;
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return THEME_NAMES[h % THEME_NAMES.length];
+}
+
+export function renderSite(c: SiteContent, variant: Variant = 'prices', themeName?: string): string {
+  const key = pickTheme(themeName, `${c.title}|${c.headline}`);
+  const t = THEMES[key];
   const phone = (c.phone || '').replace(/[^0-9]/g, '');
   const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent('عايز أحجز / أستفسر')}` : '#contact';
   const cta = esc(c.cta || 'تواصل معنا');
+  const fonts = [...new Set([t.display, t.body])].map((f) => `family=${f}:wght@400;600;800`).join('&');
 
   const hero =
     variant === 'menu'
@@ -83,20 +120,20 @@ export function renderSite(c: SiteContent, variant: Variant = 'prices'): string 
         ? `<div class="hero hero--big"><h1>${esc(c.headline)}</h1><p class="sub">${esc(c.sub)}</p><a class="btn btn--lg" href="${wa}">${cta}</a><p class="hint">بنرد على واتساب في نفس اليوم</p></div>`
         : `<div class="hero"><h1>${esc(c.headline)}</h1><p class="sub">${esc(c.sub)}</p><div><a class="btn" href="${wa}">${cta}</a></div></div>`;
 
-  const servicesSection =
+  const services =
     variant === 'menu'
       ? `<section><h2>القائمة</h2><ul class="menu-list">${menuRows(c)}</ul></section>`
       : `<section><h2>الخدمات والأسعار</h2><div class="grid">${cards(c)}</div></section>`;
 
-  const stepsSection = `<section><h2>إزاي تبدأ؟</h2><div class="grid">${stepCards(c)}</div></section>`;
-  const faqSection = `<section><h2>أسئلة شائعة</h2>${faqList(c)}</section>`;
+  const steps = `<section><h2>إزاي تبدأ؟</h2><div class="grid">${stepCards(c)}</div></section>`;
+  const faq = `<section><h2>أسئلة شائعة</h2>${faqList(c)}</section>`;
 
   const body =
     variant === 'menu'
-      ? `${hero}${servicesSection}${faqSection}${stepsSection}`
+      ? `${hero}${services}${faq}${steps}`
       : variant === 'booking'
-        ? `${hero}${stepsSection}${servicesSection}${faqSection}`
-        : `${hero}${servicesSection}${stepsSection}${faqSection}`;
+        ? `${hero}${steps}${services}${faq}`
+        : `${hero}${services}${steps}${faq}`;
 
   return `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -107,46 +144,49 @@ export function renderSite(c: SiteContent, variant: Variant = 'prices'): string 
 <meta name="description" content="${esc(c.sub)}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?${fonts}&display=swap" rel="stylesheet">
 <style>
-:root{--orange:#ff6a00;--paper:#0b0b0e;--card:#14141a;--line:#26262f;--muted:#9a9aa5}
+:root{
+--bg:${t.bg};--surface:${t.surface};--line:${t.line};--ink:${t.ink};--muted:${t.muted};
+--accent:${t.accent};--on-accent:${t.onAccent};--radius:${t.radius};--shadow:${t.shadow};
+--display:'${t.display}',system-ui,sans-serif;--body:'${t.body}',system-ui,sans-serif;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:#f4f4f6;font-family:'Alexandria',system-ui,sans-serif;line-height:1.8;padding-bottom:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.85;padding-bottom:76px}
 .wrap{width:min(1080px,92vw);margin:0 auto}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.brand{font-weight:800;font-size:18px}
-.brand i{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--orange);margin-inline-end:8px}
-.btn{background:var(--orange);color:#0a0a0c;text-decoration:none;font-weight:700;padding:11px 20px;border-radius:10px;display:inline-block}
-.btn--lg{padding:15px 34px;font-size:18px;border-radius:12px}
+.brand{font-family:var(--display);font-weight:800;font-size:18px}
+.brand i{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--accent);margin-inline-end:8px}
+.btn{background:var(--accent);color:var(--on-accent);text-decoration:none;font-weight:700;padding:11px 20px;border-radius:var(--radius);display:inline-block;border:${t.border} var(--accent)}
+.btn--lg{padding:15px 34px;font-size:18px}
 .hero{padding:56px 0 40px;display:grid;gap:20px}
 .hero--compact{padding:44px 0 28px}
 .hero--big{padding:80px 0 56px;text-align:center;justify-items:center}
-.kicker{color:var(--orange);font-weight:700;margin:0;font-size:14px}
+.kicker{color:var(--accent);font-weight:700;margin:0;font-size:14px;letter-spacing:.02em}
 .hint{color:var(--muted);font-size:13px;margin:0}
-h1{font-size:clamp(28px,5vw,50px);line-height:1.25;margin:0;font-weight:800}
+h1{font-family:var(--display);font-size:clamp(28px,5vw,50px);line-height:1.25;margin:0;font-weight:800}
 .hero--big h1{font-size:clamp(30px,6vw,58px);max-width:18ch}
 .sub{color:var(--muted);margin:0;max-width:60ch}
 .hero--big .sub{margin-inline:auto}
 section{padding:46px 0;border-top:1px solid var(--line)}
-h2{font-size:clamp(20px,3vw,28px);margin:0 0 20px}
+h2{font-family:var(--display);font-size:clamp(20px,3vw,28px);margin:0 0 20px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card{background:var(--surface);border:${t.border} var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
 .card h3{margin:0 0 6px;font-size:17px}
-.price{color:var(--orange);font-size:21px;font-weight:800;margin:0;white-space:nowrap}
+.price{color:var(--accent);font-size:21px;font-weight:800;margin:0;white-space:nowrap}
 .note{color:var(--muted);font-size:13px;margin:6px 0 0;display:block}
-.menu-list{list-style:none;padding:0;margin:0;display:grid;gap:2px}
+.menu-list{list-style:none;padding:0;margin:0}
 .menu-item{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:14px 0;border-bottom:1px dashed var(--line)}
 .menu-item b{font-size:16px}
-.menu-item .note{margin:2px 0 0}
-details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+details{background:var(--surface);border:${t.border} var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;box-shadow:var(--shadow)}
 summary{cursor:pointer;font-weight:600}
 details p{color:var(--muted);font-size:14px;margin:8px 0 0}
 footer{padding:32px 0 50px;color:var(--muted);font-size:12px}
-.sticky{position:fixed;inset-inline:0;bottom:0;background:rgba(10,10,12,.95);border-top:1px solid var(--line);padding:10px;display:flex;justify-content:center}
+.sticky{position:fixed;inset-inline:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px;display:flex;justify-content:center}
 .sticky .btn{width:min(520px,92vw);text-align:center}
 </style>
 </head>
-<body data-layout="${variant}">
+<body data-layout="${variant}" data-theme="${key}">
 <div class="wrap">
 <header><div class="brand"><i></i>${esc(c.title)}</div><a class="btn" href="${wa}">${cta}</a></header>
 ${body}
@@ -179,6 +219,7 @@ function normalise(raw: any): SiteContent | null {
     sub: clean(raw.sub || raw.description),
     cta: clean(raw.cta || raw.button),
     phone: clean(raw.phone || raw.whatsapp),
+    theme: clean(raw.theme),
     items: items.slice(0, 6).map((i: any) => ({
       name: clean(i.name || i.service || i.title),
       price: clean(i.price || i.cost || 'حسب الطلب'),
@@ -195,7 +236,7 @@ function normalise(raw: any): SiteContent | null {
   };
 }
 
-export async function buildSite(env: Env, brief: string, opts: { slug?: string; title?: string; template?: Variant } = {}) {
+export async function buildSite(env: Env, brief: string, opts: { slug?: string; title?: string; template?: Variant; theme?: string } = {}) {
   let parsed: SiteContent | null = null;
   let lastText = '';
   let model = '';
@@ -219,7 +260,8 @@ export async function buildSite(env: Env, brief: string, opts: { slug?: string; 
   }
   if (!parsed.headline) parsed.headline = parsed.title || 'خدماتنا وأسعارنا';
   const variant: Variant = opts.template || 'prices';
-  const html = renderSite(parsed, variant);
+  const theme = pickTheme(opts.theme || parsed.theme, `${parsed.title}|${parsed.headline}`);
+  const html = renderSite(parsed, variant, theme);
   const check = checkSite(html);
   if (!check.ok) throw new Error(`الصفحة ما عدّتش الفحص: ${check.problems.join(', ')}`);
 
@@ -228,8 +270,8 @@ export async function buildSite(env: Env, brief: string, opts: { slug?: string; 
   const url = `/s/${slug}`;
   await run(
     env,
-    `INSERT INTO os_sites (id, slug, title, brief, html, status, url, model, template, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO os_sites (id, slug, title, brief, html, status, url, model, template, theme, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     siteId,
     slug,
     parsed.title || opts.title || slug,
@@ -239,10 +281,11 @@ export async function buildSite(env: Env, brief: string, opts: { slug?: string; 
     url,
     model,
     variant,
+    theme,
     now(),
     now(),
   );
-  return { site_id: siteId, slug, url, title: parsed.title, bytes: html.length, template: variant, check };
+  return { site_id: siteId, slug, url, title: parsed.title, bytes: html.length, template: variant, theme, check };
 }
 
 export async function siteBySlug(env: Env, slug: string) {

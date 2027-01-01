@@ -10,7 +10,8 @@ export async function build({ request, env }: Ctx) {
   const started = Date.now();
   try {
     const template = ['prices', 'menu', 'booking'].includes(String(b.template)) ? (String(b.template) as any) : undefined;
-    const site = await buildSite(env, brief, { title: str(b.title || '', 120) || undefined, template });
+    const theme = String(b.theme || '').trim() || undefined;
+    const site = await buildSite(env, brief, { title: str(b.title || '', 120) || undefined, template, theme });
     await audit(env, {
       action: 'site.published',
       resource_type: 'site',
@@ -26,7 +27,7 @@ export async function build({ request, env }: Ctx) {
 export async function list({ env }: Ctx) {
   const rows = await all<any>(
     env,
-    `SELECT id, slug, title, url, model, template, length(html) AS bytes, created_at FROM os_sites ORDER BY created_at DESC LIMIT 30`,
+    `SELECT id, slug, title, url, model, template, theme, length(html) AS bytes, created_at FROM os_sites ORDER BY created_at DESC LIMIT 30`,
   );
   return json({ sites: rows });
 }

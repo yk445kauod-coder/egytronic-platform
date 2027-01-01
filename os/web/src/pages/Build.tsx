@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useI18n } from "../i18n";
 
-type Site = { id: string; slug: string; title: string; url: string; bytes: number; created_at: string };
+type Site = { id: string; slug: string; title: string; url: string; bytes: number; template: string; theme: string; created_at: string };
 
 export default function Build() {
   const { locale } = useI18n();
@@ -11,7 +11,7 @@ export default function Build() {
   const [template, setTemplate] = useState("prices");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [made, setMade] = useState<{ url: string; title: string; bytes: number; ms: number } | null>(null);
+  const [made, setMade] = useState<{ url: string; title: string; bytes: number; ms: number; theme: string } | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
 
   const load = async () => {
@@ -33,7 +33,7 @@ export default function Build() {
     setMade(null);
     try {
       const res: any = await api.buildSite(brief.trim(), template);
-      setMade({ url: res.url, title: res.title, bytes: res.bytes, ms: res.ms });
+      setMade({ url: res.url, title: res.title, bytes: res.bytes, ms: res.ms, theme: res.theme });
       await load();
     } catch (e) {
       setErr((e as Error).message);
@@ -85,7 +85,7 @@ export default function Build() {
       {made && (
         <div className="build-result">
           <b>{made.title}</b>
-          <span>{made.bytes} bytes · {made.ms} ms</span>
+          <span>{made.bytes} bytes · {made.ms} ms · {made.theme}</span>
           <a className="btn primary sm" href={made.url} target="_blank" rel="noreferrer">
             {ar ? "افتح الموقع" : "open site"} ↗
           </a>
@@ -99,7 +99,7 @@ export default function Build() {
         {sites.map((s) => (
           <div key={s.id} className="build-row">
             <a href={s.url} target="_blank" rel="noreferrer">{s.title || s.slug}</a>
-            <span>{s.bytes} bytes</span>
+            <span>{s.template} · {s.theme} · {s.bytes}b</span>
             <code>{s.url}</code>
           </div>
         ))}
