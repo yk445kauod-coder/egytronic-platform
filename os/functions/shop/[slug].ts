@@ -182,18 +182,28 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
     const steps = ['new', 'confirmed', 'shipped', 'delivered'];
     const labels: Record<string, string> = { new: 'اتسجل', confirmed: 'اتأكد', shipped: 'اتشحن', delivered: 'اتسلّم', cancelled: 'اتلغى' };
     const at = steps.indexOf(order.status);
+    const cancelled = order.status === 'cancelled';
+    // The customer keeps this link. It has to say the same thing the owner sees,
+    // so the steps and the payment line both read from the same two columns.
+    const paid = order.paid_at ? `<span class="tag done">مدفوع</span>` : `<span class="tag">الدفع عند الاستلام</span>`;
+    const wa = String(tenant.phone || '').replace(/[^0-9]/g, '');
+    const waText = encodeURIComponent(`استفسار عن طلب ${order.code} — ${egp(order.total_cents)}`);
     return new Response(
       head(`طلب ${order.code} — ${tenant.name}`, 'متابعة حالة الطلب', `${origin}/shop/${slug}?order=${order.code}`) + nav +
         `<div class="wrap"><h1>طلب ${esc(order.code)}</h1>
-        <p class="desc">الحالة: <b>${esc(labels[order.status] || order.status)}</b></p>
-        <div class="track">${steps.map((s, i) => `<div class="step ${at >= i ? 'on' : ''}">${labels[s]}</div>`).join('')}</div>
+        <p class="desc">الحالة: <b>${esc(labels[order.status] || order.status)}</b> ${paid}</p>
+        ${cancelled
+          ? `<p class="desc">الطلب ده اتلغى. لو ده مش متوقع، كلمنا${wa ? ` على <a href="https://wa.me/${wa}?text=${waText}">واتساب</a>` : ''}.</p>`
+          : `<div class="track">${steps.map((s, i) => `<div class="step ${at >= i ? 'on' : ''}">${labels[s]}</div>`).join('')}</div>`}
         <table class="sum" style="margin-top:16px">
           ${items.map((i) => `<tr><td>${esc(i.name)} × ${i.qty}</td><td>${egp(i.price_cents * i.qty)}</td></tr>`).join('')}
           <tr><td>التوصيل</td><td>${egp(order.shipping_cents)}</td></tr>
           ${order.discount_cents ? `<tr><td>خصم ${esc(order.coupon)}</td><td>-${egp(order.discount_cents)}</td></tr>` : ''}
           <tr><td>الإجمالي</td><td>${egp(order.total_cents)}</td></tr>
         </table>
-        <p class="desc">${esc(order.address || '')}</p></div>${footer()}`,
+        <p class="desc">${esc(order.address || '')}</p>
+        ${wa && !cancelled ? `<p style="margin-top:14px"><a class="btn" href="https://wa.me/${wa}?text=${waText}">اسأل على واتساب</a></p>` : ''}
+        <p class="desc" style="margin-top:10px"><a href="/shop/${esc(slug)}">رجوع للمتجر</a></p></div>${footer()}`,
       { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } },
     );
   }

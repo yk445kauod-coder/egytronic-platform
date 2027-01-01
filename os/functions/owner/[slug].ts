@@ -53,7 +53,14 @@ async function dashboard(env: Env, s: any, slug: string, note = '') {
     (await first<any>(env, `SELECT * FROM sh_settings WHERE tenant_id=?`, t)) ||
     { shipping_cents: 5000, free_over_cents: 100000, city: 'القاهرة' };
   const money = await first<any>(env, `SELECT SUM(CASE WHEN status IN ('confirmed','done') THEN price_cents ELSE 0 END) AS earned, SUM(CASE WHEN status='pending' THEN price_cents ELSE 0 END) AS pending FROM bk_bookings WHERE tenant_id=?`, t);
-  const shop = await first<any>(env, `SELECT COUNT(*) AS n, SUM(CASE WHEN status='paid' THEN total_cents ELSE 0 END) AS paid FROM sh_orders WHERE tenant_id=?`, t);
+  const shop = await first<any>(
+    env,
+    `SELECT COUNT(*) AS n,
+       SUM(CASE WHEN status IN ('shipped','delivered') THEN total_cents ELSE 0 END) AS earned,
+       SUM(CASE WHEN status IN ('new','confirmed') THEN total_cents ELSE 0 END) AS pending
+     FROM sh_orders WHERE tenant_id=? AND status != 'cancelled'`,
+    t,
+  );
 
   const bRows = bookings.map((b: any) => `<tr>
     <td>${esc(b.slot_at.replace('T', ' '))}</td>
@@ -70,11 +77,34 @@ async function dashboard(env: Env, s: any, slug: string, note = '') {
     <td><form method="post" class="f"><input type="hidden" name="action" value="price"><input type="hidden" name="service_id" value="${esc(x.id)}">
     <input name="price" inputmode="decimal" placeholder="سعر جديد"><button class="light">حفظ</button></form></td></tr>`).join('');
 
-  const oRows = orders.map((o: any) => `<tr><td>${esc(o.code)}</td>
+  // An order moves one step at a time and the customer's tracking page lights
+  // the same steps, so the two can never disagree again.
+  const ORDER_LABEL: Record<string, string> = {
+    new: 'جديد', confirmed: 'اتأكد', shipped: 'اتشحن', delivered: 'اتسلّم', cancelled: 'اتلغى',
+  };
+  const ORDER_NEXT: Record<string, { step: string; label: string } | null> = {
+    new: { step: 'confirm', label: 'اتأكد' },
+    confirmed: { step: 'ship', label: 'اتشحن' },
+    shipped: { step: 'deliver', label: 'اتسلّم' },
+    delivered: null,
+    cancelled: null,
+  };
+  const orderForm = (o: any, step: string, label: string, cls = '') =>
+    `<form method="post" class="f"><input type="hidden" name="action" value="order"><input type="hidden" name="id" value="${esc(o.id)}">
+     <input type="hidden" name="step" value="${esc(step)}"><button class="${cls}">${esc(label)}</button></form>`;
+
+  const oRows = orders.map((o: any) => {
+    const next = ORDER_NEXT[o.status];
+    return `<tr><td>${esc(o.code)}</td>
     <td>${esc(o.customer)}<div class="muted">${esc(o.phone)}</div></td><td>${egp(o.total_cents)}</td>
-    <td><span class="tag ${esc(o.status)}">${esc(o.status)}</span></td>
-    <td class="row">${o.status !== 'paid' && o.status !== 'cancelled' ? `<form method="post" class="f"><input type="hidden" name="action" value="order"><input type="hidden" name="id" value="${esc(o.id)}"><input type="hidden" name="status" value="paid"><button>تم الدفع</button></form>` : ''}
-    ${o.status !== 'cancelled' ? `<form method="post" class="f"><input type="hidden" name="action" value="order"><input type="hidden" name="id" value="${esc(o.id)}"><input type="hidden" name="status" value="cancelled"><button class="ghost">إلغاء</button></form>` : ''}</td></tr>`).join('');
+    <td><span class="tag ${esc(o.status)}">${esc(ORDER_LABEL[o.status] || o.status)}</span>
+    ${o.paid_at ? '<span class="tag done">مدفوع</span>' : '<span class="tag">عند الاستلام</span>'}</td>
+    <td class="row">${[
+      next ? orderForm(o, next.step, next.label) : '',
+      !o.paid_at && o.status !== 'cancelled' ? orderForm(o, 'paid', 'تم الدفع', 'light') : '',
+      ['new', 'confirmed', 'shipped'].includes(o.status) ? orderForm(o, 'cancel', 'إلغاء', 'ghost') : '',
+    ].join('')}</td></tr>`;
+  }).join('');
 
   return shell(s.name, `
 <header><h1>${esc(s.name)}</h1><div class="row">
@@ -86,7 +116,7 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
   <div class="card"><span class="muted">حجوزات النهاردة</span><b>${bookings.filter((b: any) => b.slot_at.slice(0, 10) === today).length}</b></div>
   <div class="card"><span class="muted">محصّل</span><b>${egp(money?.earned || 0)}</b></div>
   <div class="card"><span class="muted">منتظر</span><b>${egp(money?.pending || 0)}</b></div>
-  <div class="card"><span class="muted">المتجر</span><b>${shop?.n || 0} · ${egp(shop?.paid || 0)}</b></div>
+  <div class="card"><span class="muted">المتجر</span><b>${shop?.n || 0} طلب · ${egp(shop?.earned || 0)}</b></div>
 </div>
 <h2>الحجوزات</h2>
 <table><tr><th>الوقت</th><th>العميل</th><th>الخدمة</th><th>السعر</th><th>الحالة</th><th></th></tr>${bRows || '<tr><td colspan="6" class="muted">مفيش حجوزات.</td></tr>'}</table>
@@ -309,11 +339,30 @@ export const onRequest = async (context: any): Promise<Response> => {
       return back();
     }
     if (action === 'order') {
-      const status = String(form.get('status') || '');
-      if (!['paid', 'cancelled'].includes(status)) return html(await dashboard(env, session, slug, 'حالة غير معروفة'), 422);
-      const owned = await first<any>(env, `SELECT id FROM sh_orders WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
+      const step = String(form.get('step') || '');
+      const owned = await first<any>(env, `SELECT * FROM sh_orders WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
       if (!owned) return html(await dashboard(env, session, slug, 'الطلب ده مش بتاعك'), 404);
-      await run(env, `UPDATE sh_orders SET status=? WHERE id=? AND tenant_id=?`, status, owned.id, t);
+
+      // Payment is a fact about the money, not a stage of the delivery: an order
+      // can be paid on the doorstep at the last step, so it gets its own column
+      // instead of overwriting the status the customer is tracking.
+      if (step === 'paid') {
+        await run(env, `UPDATE sh_orders SET paid_at=COALESCE(paid_at, datetime('now')) WHERE id=? AND tenant_id=?`, owned.id, t);
+        return back();
+      }
+
+      const to = ({ confirm: 'confirmed', ship: 'shipped', deliver: 'delivered', cancel: 'cancelled' } as Record<string, string>)[step];
+      const allowed: Record<string, string[]> = {
+        new: ['confirmed', 'cancelled'],
+        confirmed: ['shipped', 'cancelled'],
+        shipped: ['delivered', 'cancelled'],
+        delivered: [],
+        cancelled: [],
+      };
+      if (!to || !(allowed[owned.status] || []).includes(to)) {
+        return html(await dashboard(env, session, slug, 'الطلب مش في مرحلة تسمح بالخطوة دي'), 409);
+      }
+      await run(env, `UPDATE sh_orders SET status=? WHERE id=? AND tenant_id=?`, to, owned.id, t);
       return back();
     }
     return html(loginPage(tenant.name, 'طلب غير معروف'), 400);
