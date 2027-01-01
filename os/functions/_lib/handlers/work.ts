@@ -381,3 +381,37 @@ export async function runTrigger({ env, params }: Ctx) {
   await run(env, `UPDATE os_triggers SET last_fired_at=?, last_status=?, runs=runs+1 WHERE id=?`, now(), 'manual', t.id);
   return json({ ok: true, ...created });
 }
+
+/** The company definition that apply_company.py wrote — the metaverse reads it. */
+export async function getCompany({ env }: Ctx) {
+  let saved: any = null;
+  try {
+    const row = await first<any>(env, "select value from os_settings where key='company'");
+    if (row?.value) saved = JSON.parse(row.value);
+  } catch {
+    saved = null;
+  }
+
+  const names: Record<string, string> = {
+    leadership: "القيادة", product: "المنتج", engineering: "الهندسة", design: "التصميم",
+    marketing: "التسويق", sales: "المبيعات", support: "الدعم", finance: "المالية",
+    data: "البيانات", governance: "الحكم والمراجعة",
+  };
+
+  let slugs: string[] = Array.isArray(saved?.departments) ? saved.departments : [];
+  if (!slugs.length) {
+    const rows = await all<any>(env, "select distinct department as slug from os_agents where department is not null");
+    slugs = (rows || []).map((r: any) => String(r.slug));
+  }
+
+  return json({
+    ok: true,
+    company: {
+      name: saved?.company?.name || "Egytronic",
+      departments: slugs.map((slug) => ({ slug, name: names[slug] || slug })),
+      brand: saved?.brand || { accent: "#FF6A00", ground: "#000000" },
+      policy: saved?.policy || {},
+      models: saved?.models || {},
+    },
+  });
+}

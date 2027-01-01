@@ -49,6 +49,7 @@ export const api = {
   site: () => get("site"),
   models: () => get("models"),
   config: () => get("config"),
+  company: () => get("company"),
   audit: (limit = 150) => get(`audit?limit=${limit}`),
 
   agents: () => get("agents"),
