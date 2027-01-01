@@ -313,10 +313,12 @@ def build_gate(s: Session, capability: str) -> dict:
     sandbox.run_shell returns a flat dict: {ok, code, output} or {ok, error}.
     """
     checks: list[dict] = []
-    root = sandbox._root(s.id)  # noqa: SLF001 - run_shell does not set cwd for us
+    # The filesystem MCP server and run_shell do not agree on cwd, so every
+    # command resolves its file by search under the session's own tree.
+    base = f"/tmp/os-ws/{s.id}"
 
     def run(cmd: str, step: str) -> bool:
-        res = s.tool("run_shell", {"cmd": f"cd {root} && {cmd}", "timeout": 120, "author": "webby-build"})
+        res = s.tool("run_shell", {"cmd": cmd, "timeout": 120, "author": "webby-build"})
         ok = bool(res.get("ok"))
         checks.append({
             "step": step,
@@ -326,17 +328,17 @@ def build_gate(s: Session, capability: str) -> dict:
         })
         return ok
 
-    for path in [p for p in s.files if p.endswith((".js", ".mjs", ".cjs"))][:4]:
-        run(f"node --check {path}", f"node --check {path}")
+    for name in [p for p in s.files if p.endswith((".js", ".mjs", ".cjs"))][:4]:
+        run(f'F=$(find {base} -name "{name}" -print -quit); test -n "$F" && node --check "$F"', f"node --check {name}")
 
     if "package.json" in s.files:
-        if run("npm install --no-audit --no-fund", "npm install"):
-            run("npm run build", "npm run build")
+        if run(f'D=$(dirname "$(find {base} -name package.json -print -quit)"); cd "$D" && npm install --no-audit --no-fund', "npm install"):
+            run(f'D=$(dirname "$(find {base} -name package.json -print -quit)"); cd "$D" && npm run build', "npm run build")
 
     if "index.html" in s.files:
         # base64 keeps the checker free of shell quoting entirely
         src = """import json, sys
-d = open("index.html", encoding="utf-8").read()
+d = open(sys.argv[1], encoding="utf-8").read()
 rtl = ('dir="rtl"' in d) or ("dir='rtl'" in d)
 lang = ('lang="ar"' in d) or ("lang='ar'" in d)
 viewport = 'name="viewport"' in d
@@ -345,7 +347,11 @@ print(json.dumps({"bytes": len(d), "rtl": rtl, "lang": lang, "viewport": viewpor
 sys.exit(0 if (rtl and lang and viewport and desc and len(d) > 400) else 3)
 """
         blob = base64.b64encode(src.encode()).decode()
-        run('python3 -c "import base64;exec(base64.b64decode(\'%s\').decode())"' % blob, "html structure")
+        run(
+            f'F=$(find {base} -name index.html -print -quit); test -n "$F" && '
+            f'python3 -c "import base64;exec(base64.b64decode(\'{blob}\').decode())" "$F"',
+            "html structure",
+        )
 
     passed = sum(1 for c in checks if c["ok"])
     s.emit("build", {"capability": capability, "checks": checks, "passed": passed, "total": len(checks)})
