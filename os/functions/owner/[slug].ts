@@ -49,6 +49,9 @@ async function dashboard(env: Env, s: any, slug: string, note = '') {
   const products = await all<any>(env, `SELECT * FROM sh_products WHERE tenant_id=? ORDER BY name LIMIT 30`, t);
   const variants = await all<any>(env, `SELECT * FROM sh_variants WHERE tenant_id=? ORDER BY sort, name`, t);
   const coupons = await all<any>(env, `SELECT * FROM sh_coupons WHERE tenant_id=? ORDER BY created_at DESC LIMIT 50`, t);
+  const shopSet =
+    (await first<any>(env, `SELECT * FROM sh_settings WHERE tenant_id=?`, t)) ||
+    { shipping_cents: 5000, free_over_cents: 100000, city: 'القاهرة' };
   const money = await first<any>(env, `SELECT SUM(CASE WHEN status IN ('confirmed','done') THEN price_cents ELSE 0 END) AS earned, SUM(CASE WHEN status='pending' THEN price_cents ELSE 0 END) AS pending FROM bk_bookings WHERE tenant_id=?`, t);
   const shop = await first<any>(env, `SELECT COUNT(*) AS n, SUM(CASE WHEN status='paid' THEN total_cents ELSE 0 END) AS paid FROM sh_orders WHERE tenant_id=?`, t);
 
@@ -93,7 +96,15 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
   <input name="name" placeholder="خدمة جديدة" style="max-width:230px"><input name="price" placeholder="السعر" inputmode="decimal" style="max-width:110px">
   <button class="light">إضافة</button></form>
 <h2>منتجات المتجر</h2>
-<table><tr><th>المنتج</th><th>السعر</th><th>الأنواع</th><th>صورة</th><th></th></tr>${products.map((x: any) => `<tr><td>${esc(x.name)}</td><td>${egp(x.price_cents)}</td>
+<table><tr><th>المنتج</th><th>السعر</th><th>مخزون</th><th>تصنيف</th><th>الأنواع</th><th>صورة</th><th></th></tr>${products.map((x: any) => `<tr>
+  <td><form method="post" class="row"><input type="hidden" name="action" value="product_save"><input type="hidden" name="id" value="${esc(x.id)}">
+    <input name="name" value="${esc(x.name)}" style="max-width:150px" aria-label="اسم المنتج">
+    <button class="light">حفظ</button></form>
+    <input form="f_${esc(x.id)}" name="description" value="${esc(x.description || '')}" placeholder="الوصف" style="max-width:190px;margin-top:5px" aria-label="الوصف"></td>
+  <td><input form="f_${esc(x.id)}" name="price" value="${(x.price_cents / 100).toFixed(2)}" inputmode="decimal" style="max-width:80px" aria-label="السعر">
+    <input form="f_${esc(x.id)}" name="compare" value="${x.compare_cents ? (x.compare_cents / 100).toFixed(2) : ''}" placeholder="قبل الخصم" inputmode="decimal" style="max-width:80px;margin-top:5px" aria-label="السعر قبل الخصم"></td>
+  <td><input form="f_${esc(x.id)}" name="stock" value="${x.stock}" inputmode="numeric" style="max-width:64px" aria-label="المخزون"></td>
+  <td><input form="f_${esc(x.id)}" name="category" value="${esc(x.category || 'عام')}" style="max-width:95px" aria-label="التصنيف"></td>
   <td>${variants.filter((v: any) => v.product_id === x.id).map((v: any) => `<span class="tag">${esc(v.name)}${Number(v.extra_cents) ? ` ${Number(v.extra_cents) > 0 ? '+' : '−'}${egp(Math.abs(Number(v.extra_cents)))}` : ''} <form method="post" style="display:inline"><input type="hidden" name="action" value="variant_del"><input type="hidden" name="id" value="${esc(v.id)}"><button class="ghost" style="padding:0 5px;border:0">×</button></form></span>`).join(' ') || '<span class="muted">—</span>'}
     <form method="post" class="f" style="margin-top:5px"><input type="hidden" name="action" value="variant_add"><input type="hidden" name="product_id" value="${esc(x.id)}">
       <input name="name" placeholder="مقاس/لون" style="max-width:105px"><input name="extra" placeholder="+ج.م" inputmode="decimal" style="max-width:70px">
@@ -104,10 +115,19 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
         <input type="file" name="photo" accept="image/*" style="max-width:150px">
         <button class="light">ارفع</button>
       </form></td>
-  <td>${x.active ? `<form method="post" class="f"><input type="hidden" name="action" value="product_off"><input type="hidden" name="id" value="${esc(x.id)}"><button class="ghost">إيقاف</button></form>` : '<span class="muted">موقوف</span>'}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">مفيش منتجات.</td></tr>'}</table>
+  <td><form method="post" id="f_${esc(x.id)}"><input type="hidden" name="action" value="product_save"><input type="hidden" name="id" value="${esc(x.id)}"></form>
+      <button class="light" form="f_${esc(x.id)}">حفظ التفاصيل</button>
+      ${x.active ? `<form method="post" class="f"><input type="hidden" name="action" value="product_off"><input type="hidden" name="id" value="${esc(x.id)}"><button class="ghost">إيقاف</button></form>` : '<span class="muted">موقوف</span>'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">مفيش منتجات.</td></tr>'}</table>
 <form method="post" class="row" style="margin-top:9px"><input type="hidden" name="action" value="product_add">
   <input name="name" placeholder="منتج جديد" style="max-width:230px"><input name="price" placeholder="السعر" inputmode="decimal" style="max-width:110px">
   <button class="light">إضافة</button></form>
+
+<h2>إعدادات المتجر</h2>
+<form method="post" class="row"><input type="hidden" name="action" value="shop_settings">
+  <label class="muted">الشحن <input name="shipping" value="${(shopSet.shipping_cents / 100).toFixed(2)}" inputmode="decimal" style="max-width:85px"></label>
+  <label class="muted">مجاني فوق <input name="free_over" value="${(shopSet.free_over_cents / 100).toFixed(2)}" inputmode="decimal" style="max-width:95px"></label>
+  <label class="muted">المدينة <input name="city" value="${esc(shopSet.city || '')}" style="max-width:120px"></label>
+  <button class="light">حفظ</button></form>
 
 <h2>الكوبونات</h2>
 <table><tr><th>الكود</th><th>الخصم</th><th>الحد الأدنى</th><th>استخدام</th><th>الحالة</th><th></th></tr>${
@@ -213,6 +233,41 @@ export const onRequest = async (context: any): Promise<Response> => {
       return back('اتحفظت الصورة');
     }
 
+    if (action === 'product_save') {
+      const owned = await first<any>(env, `SELECT * FROM sh_products WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
+      if (!owned) return back('المنتج ده مش بتاعك');
+      const num = (v: unknown) => {
+        const n = Number.parseFloat(String(v || '').replace(/[^\d.]/g, ''));
+        return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
+      };
+      const name = String(form.get('name') ?? owned.name).trim().slice(0, 80) || owned.name;
+      const price = num(form.get('price'));
+      if (price === null) return back('السعر غير صالح');
+      const compare = num(form.get('compare'));
+      const stockRaw = String(form.get('stock') ?? '').replace(/[^\d]/g, '');
+      const stock = stockRaw === '' ? owned.stock : Math.min(999999, Number(stockRaw));
+      const category = String(form.get('category') ?? owned.category ?? 'عام').trim().slice(0, 40) || 'عام';
+      const description = String(form.get('description') ?? owned.description ?? '').trim().slice(0, 400);
+      await run(env, `UPDATE sh_products SET name=?, price_cents=?, compare_cents=?, stock=?, category=?, description=? WHERE id=? AND tenant_id=?`,
+        name, price, compare === null ? 0 : compare, stock, category, description, owned.id, t);
+      return back('اتحفظ المنتج');
+    }
+    if (action === 'shop_settings') {
+      const cents = (v: unknown) => {
+        const n = Number.parseFloat(String(v || '').replace(/[^\d.]/g, ''));
+        return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : 0;
+      };
+      const shipping = cents(form.get('shipping'));
+      const freeOver = cents(form.get('free_over'));
+      const city = String(form.get('city') || '').trim().slice(0, 60) || 'القاهرة';
+      const found = await first<any>(env, `SELECT tenant_id FROM sh_settings WHERE tenant_id=?`, t);
+      if (found) {
+        await run(env, `UPDATE sh_settings SET shipping_cents=?, free_over_cents=?, city=?, updated_at=datetime('now') WHERE tenant_id=?`, shipping, freeOver, city, t);
+      } else {
+        await run(env, `INSERT INTO sh_settings (tenant_id, shipping_cents, free_over_cents, city) VALUES (?,?,?,?)`, t, shipping, freeOver, city);
+      }
+      return back('اتحفظت إعدادات المتجر');
+    }
     if (action === 'product_off') {
       await run(env, `UPDATE sh_products SET active=0 WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
       return back();
