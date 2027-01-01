@@ -11,7 +11,13 @@ import { type Env } from './http';
 // Both answer the same four calls, so callers never learn which one ran.
 
 export type PutResult = { key: string; provider: 'gas' | 'd1'; door: 's3' | 'files' | 'rows' | 'd1'; url: string; size: number };
-export type GetResult = { body: ArrayBuffer | string; contentType: string; provider: 'gas' | 'd1'; redirect?: string } | null;
+export type GetResult = {
+  body: ArrayBuffer | string;
+  contentType: string;
+  provider: 'gas' | 'd1';
+  redirect?: string;
+  unavailable?: boolean;
+} | null;
 
 const MAX_D1 = 1_800_000;
 const MAX_FILE = 8_000_000;
@@ -35,6 +41,20 @@ function endpoints(env: Env): { api: string; project: string } | null {
 // answers {"ok":false,"error":"s3BucketCheck_ is not defined"} and we fall back
 // to rows without the caller noticing.
 const BUCKET = 'egytronic';
+let bucketReady = false;
+
+// gasBase answers a PUT on the bucket itself by creating it, and refuses object
+// writes into a bucket that does not exist yet. One call per isolate is enough.
+async function ensureBucket(env: Env): Promise<void> {
+  if (bucketReady) return;
+  const url = s3Url(env);
+  if (!url) return;
+  await fetch(url, {
+    method: 'PUT',
+    headers: { 'x-mb-key': (env as any).GAS_TOKEN || '', 'content-type': 'application/json' },
+  }).catch(() => null);
+  bucketReady = true;
+}
 
 function s3Url(env: Env, key?: string): string | null {
   const ep = endpoints(env);
@@ -107,6 +127,7 @@ export async function put(env: Env, key: string, bytes: ArrayBuffer, contentType
   if (bytes.byteLength > MAX_FILE) throw new Error(`الملف أكبر من ${Math.round(MAX_FILE / 1e6)} ميجا`);
 
   if (hasGas(env)) {
+    await ensureBucket(env);
     const up = await s3Send(env, 'PUT', key, bytes, contentType);
     if (up?.ok) return { key, provider: 'gas', door: 's3', url: `/f/${key}`, size: bytes.byteLength };
 
@@ -129,17 +150,6 @@ export async function put(env: Env, key: string, bytes: ArrayBuffer, contentType
       /* fall through to the row door */
     }
 
-    try {
-      const row = { key, content_type: contentType, size: bytes.byteLength, data: base64FromBytes(bytes), created_at: new Date().toISOString() };
-      try {
-        await gasCall(env, 'rowInsert', { table: TABLE, row });
-      } catch {
-        await gasCall(env, 'rowUpdate', { table: TABLE, where: { key }, patch: row });
-      }
-      return { key, provider: 'gas', door: 'rows', url: `/f/${key}`, size: bytes.byteLength };
-    } catch {
-      // Drive down: keep the upload on the D1 floor rather than lose it.
-    }
   }
 
   if (bytes.byteLength > MAX_D1) throw new Error('الملف كبير للتخزين الاحتياطي — اربط gasBase');
@@ -154,9 +164,14 @@ export async function put(env: Env, key: string, bytes: ArrayBuffer, contentType
 
 export async function get(env: Env, key: string): Promise<GetResult> {
   if (hasGas(env)) {
-    const hit = await s3Send(env, 'GET', key);
-    if (hit?.ok && !String(hit.headers.get('content-type') || '').includes('application/json')) {
-      return { body: await hit.arrayBuffer(), contentType: hit.headers.get('content-type') || 'application/octet-stream', provider: 'gas' };
+    let gasError = false;
+    try {
+      const hit = await s3Send(env, 'GET', key);
+      if (hit?.ok && !String(hit.headers.get('content-type') || '').includes('application/json')) {
+        return { body: await hit.arrayBuffer(), contentType: hit.headers.get('content-type') || 'application/octet-stream', provider: 'gas' };
+      }
+    } catch {
+      gasError = true;
     }
     try {
       const q = await gasCall(env, 'rows', { table: TABLE, where: { key }, limit: 1 });
@@ -164,8 +179,11 @@ export async function get(env: Env, key: string): Promise<GetResult> {
       if (row?.url) return { body: '', contentType: row.content_type || 'application/octet-stream', provider: 'gas', redirect: String(row.url) };
       if (row?.data) return { body: row.data, contentType: row.content_type || 'application/octet-stream', provider: 'gas' };
     } catch {
-      // fall through to D1
+      gasError = true;
     }
+    // A throttle from Drive is not a missing file: say so, and never let a
+    // cache keep the "404" for a week.
+    if (gasError) return { body: '', contentType: 'text/plain', provider: 'gas', unavailable: true };
   }
   const row = await first<any>(env, `SELECT content_type, data FROM os_blobs WHERE key=?`, key);
   if (!row) return null;
