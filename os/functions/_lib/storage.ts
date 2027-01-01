@@ -10,7 +10,7 @@ import { type Env } from './http';
 //
 // Both answer the same four calls, so callers never learn which one ran.
 
-export type PutResult = { key: string; provider: 'gas' | 'd1'; url: string; size: number };
+export type PutResult = { key: string; provider: 'gas' | 'd1'; door: 's3' | 'rows' | 'd1'; url: string; size: number };
 export type GetResult = { body: ArrayBuffer | string; contentType: string; provider: 'gas' | 'd1' } | null;
 
 const MAX_D1 = 1_800_000;
@@ -28,6 +28,34 @@ function endpoints(env: Env): { api: string; project: string } | null {
   const api = url.replace(/\/mcp\/[^/]+\/?$/, '/api');
   if (!project || api === url) return null;
   return { api, project };
+}
+
+// The day gasBase ships s3BucketCheck_ (PR #48), the documented /s3 door opens
+// and we take it: raw bytes, ETag, no base64 rows. Until then every /s3 call
+// answers {"ok":false,"error":"s3BucketCheck_ is not defined"} and we fall back
+// to rows without the caller noticing.
+const BUCKET = 'egytronic';
+
+function s3Url(env: Env, key?: string): string | null {
+  const ep = endpoints(env);
+  if (!ep) return null;
+  const base = ep.api.replace(/\/api$/, '');
+  return `${base}/s3/${ep.project}/${BUCKET}${key ? `/${key.split('/').map(encodeURIComponent).join('/')}` : ''}`;
+}
+
+async function s3Send(env: Env, method: string, key?: string, body?: BodyInit, contentType?: string): Promise<Response | null> {
+  const url = s3Url(env, key);
+  if (!url) return null;
+  try {
+    return await fetch(url, {
+      method,
+      headers: { 'x-mb-key': String((env as any).GAS_TOKEN || ''), ...(contentType ? { 'content-type': contentType } : {}) },
+      body,
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    return null;
+  }
 }
 
 async function gasCall(env: Env, action: string, payload: Record<string, unknown>): Promise<any> {
@@ -79,6 +107,8 @@ export async function put(env: Env, key: string, bytes: ArrayBuffer, contentType
   if (bytes.byteLength > MAX_FILE) throw new Error(`الملف أكبر من ${Math.round(MAX_FILE / 1e6)} ميجا`);
 
   if (hasGas(env)) {
+    const up = await s3Send(env, 'PUT', key, bytes, contentType);
+    if (up?.ok) return { key, provider: 'gas', door: 's3', url: `/f/${key}`, size: bytes.byteLength };
     try {
       const row = { key, content_type: contentType, size: bytes.byteLength, data: base64FromBytes(bytes), created_at: new Date().toISOString() };
       try {
@@ -86,7 +116,7 @@ export async function put(env: Env, key: string, bytes: ArrayBuffer, contentType
       } catch {
         await gasCall(env, 'rowUpdate', { table: TABLE, where: { key }, patch: row });
       }
-      return { key, provider: 'gas', url: `/f/${key}`, size: bytes.byteLength };
+      return { key, provider: 'gas', door: 'rows', url: `/f/${key}`, size: bytes.byteLength };
     } catch {
       // Drive down: keep the upload on the D1 floor rather than lose it.
     }
@@ -99,11 +129,15 @@ export async function put(env: Env, key: string, bytes: ArrayBuffer, contentType
      ON CONFLICT(key) DO UPDATE SET content_type=excluded.content_type, size=excluded.size, data=excluded.data`,
     key, contentType, bytes.byteLength, base64FromBytes(bytes),
   );
-  return { key, provider: 'd1', url: `/f/${key}`, size: bytes.byteLength };
+  return { key, provider: 'd1', door: 'd1', url: `/f/${key}`, size: bytes.byteLength };
 }
 
 export async function get(env: Env, key: string): Promise<GetResult> {
   if (hasGas(env)) {
+    const hit = await s3Send(env, 'GET', key);
+    if (hit?.ok && !String(hit.headers.get('content-type') || '').includes('application/json')) {
+      return { body: await hit.arrayBuffer(), contentType: hit.headers.get('content-type') || 'application/octet-stream', provider: 'gas' };
+    }
     try {
       const q = await gasCall(env, 'rows', { table: TABLE, where: { key }, limit: 1 });
       const row = (q.rows || [])[0];
@@ -119,6 +153,7 @@ export async function get(env: Env, key: string): Promise<GetResult> {
 
 export async function del(env: Env, key: string): Promise<void> {
   if (hasGas(env)) {
+    await s3Send(env, 'DELETE', `${key}`).catch(() => null);
     try {
       await gasCall(env, 'rowDelete', { table: TABLE, where: { key } });
     } catch {
