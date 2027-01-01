@@ -16,12 +16,13 @@ import Site from "./pages/Site";
 import Settings from "./pages/Settings";
 import Webby from "./pages/Webby";
 import Integrations from "./pages/Integrations";
+import Work from "./pages/Work";
 
 export type OsState = any;
 
 const NAV: { group: string; items: [string, string, string][] }[] = [
   { group: "nav.command", items: [["/overview", "overview", "overview"], ["/chat", "chat", "chat"], ["/site", "site", "site"], ["/bookings", "bookings", "kanban"], ["/clients", "clients", "crm"], ["/menu", "menu", "catalog"], ["/studio", "studio", "spark"]] },
-  { group: "nav.work", items: [["/webby", "webby", "webby"], ["/catalog", "catalog", "catalog"], ] },
+  { group: "nav.work", items: [["/work", "work", "kanban"], ["/webby", "webby", "webby"], ["/catalog", "catalog", "catalog"], ] },
   { group: "nav.govern", items: [] },
   { group: "nav.library", items: [["/catalog", "catalog", "catalog"], ] },
   { group: "nav.system", items: [["/integrations", "integrations", "integrations"], ["/settings", "settings", "settings"]] },
@@ -273,6 +274,7 @@ function App() {
         <Route path="/catalog" element={<Catalog ctx={ctx} />} />
         <Route path="/site" element={<Site />} />
         <Route path="/settings" element={<Settings ctx={ctx} />} />
+        <Route path="/work" element={<Work />} />
         <Route path="/webby" element={<Webby />} />
         <Route path="/integrations" element={<Integrations />} />
         <Route path="*" element={<Overview ctx={ctx} />} />

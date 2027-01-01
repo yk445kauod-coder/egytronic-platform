@@ -297,3 +297,17 @@ function toYaml(value: unknown, indent = 0): string {
 
 export { startSession };
 export type { Ctx };
+
+/** Whether a task would actually run if you created one right now. The page
+ *  asks this instead of guessing from a green task list. */
+export async function loop({ env }: Ctx) {
+  const last = await first<any>(
+    env,
+    `SELECT id, status, agent_id, task_id, created_at FROM os_sessions ORDER BY created_at DESC LIMIT 1`,
+  );
+  return json({
+    github_repo: env.GITHUB_REPO || null,
+    dispatch_ready: Boolean(env.GITHUB_REPO && env.GITHUB_TOKEN),
+    last_session: last || null,
+  });
+}

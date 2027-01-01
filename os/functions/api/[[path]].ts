@@ -29,6 +29,7 @@ const routes: [string, string, Handler][] = [
   ['GET', 'health', system.health],
   ['GET', 'site', site.site],
   ['GET', 'state', system.state],
+  ['GET', 'loop', system.loop],
   ['GET', 'company', work.getCompany],
   ['GET', 'models', system.models],
   ['GET', 'config', system.config],
