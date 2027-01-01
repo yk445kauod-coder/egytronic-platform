@@ -46,6 +46,7 @@ export default function Work() {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState({ agent: "", title: "", detail: "" });
+  const [answers, setAnswers] = useState<Record<string, string>>({});
 
   const load = async () => {
     try {
@@ -81,6 +82,21 @@ export default function Work() {
   }, [tasks]);
 
   const agentOf = (id: string | null) => agents.find((a) => a.id === id);
+
+  const openTask = async (t: Task) => {
+    if (open === t.id) {
+      setOpen(null);
+      return;
+    }
+    setOpen(t.id);
+    if (!t.session_id || t.id in answers) return;
+    try {
+      const r: any = await api.session(t.session_id);
+      setAnswers((a) => ({ ...a, [t.id]: r?.session?.result || "" }));
+    } catch {
+      setAnswers((a) => ({ ...a, [t.id]: "" }));
+    }
+  };
 
   const submit = async () => {
     if (!form.title.trim() || busy) return;
@@ -157,11 +173,16 @@ export default function Work() {
           {tasks.map((t) => {
             const a = agentOf(t.agent_id);
             return (
-              <tr key={t.id} onClick={() => setOpen(open === t.id ? null : t.id)} className="click">
+              <tr key={t.id} onClick={() => openTask(t)} className="click">
                 <td style={{ width: 8, background: statusColor(t.status) }} />
                 <td>
                   <b>{t.title}</b>
                   {open === t.id && t.detail && <p className="sub" style={{ margin: "6px 0 0" }}>{t.detail}</p>}
+                  {open === t.id && t.session_id && (
+                    <div className="work-answer">
+                      {answers[t.id] ? answers[t.id] : <span className="muted">الوكيل لسه ما كتبش رد.</span>}
+                    </div>
+                  )}
                 </td>
                 <td className="muted">{a ? a.name_ar : t.department || "—"}</td>
                 <td>
