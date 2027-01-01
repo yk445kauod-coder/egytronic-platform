@@ -47,15 +47,24 @@ export default function Work() {
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState({ agent: "", title: "", detail: "" });
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [approvals, setApprovals] = useState<any[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
 
   const load = async () => {
     try {
       setErr("");
-      const [a, t, s, l] = await Promise.all([api.agents(), api.tasks({ limit: "100" }), api.sessions(), api.loop()]);
+      const [a, t, s, l, ap] = await Promise.all([
+        api.agents(),
+        api.tasks({ limit: "100" }),
+        api.sessions(),
+        api.loop(),
+        api.approvals("pending"),
+      ]);
       setAgents(a.agents || []);
       setTasks(t.tasks || []);
       setSessions(s.sessions || []);
       setLoop(l);
+      setApprovals(ap.approvals || []);
       if (!form.agent && a.agents?.length) {
         const chef = a.agents.find((x: Agent) => x.slug === "chief-of-staff");
         setForm((f) => ({ ...f, agent: (chef || a.agents[0]).slug }));
@@ -95,6 +104,22 @@ export default function Work() {
       setAnswers((a) => ({ ...a, [t.id]: r?.session?.result || "" }));
     } catch {
       setAnswers((a) => ({ ...a, [t.id]: "" }));
+    }
+  };
+
+  const decide = async (id: string, decision: "approved" | "rejected") => {
+    const note = (notes[id] || "").trim();
+    if (decision === "rejected" && !note) {
+      setErr("اكتب ملاحظة الأول — الوكيل هيشتغل على أساسها في الجولة الجديدة.");
+      return;
+    }
+    try {
+      setErr("");
+      await api.decide(id, decision, note);
+      setNotes((n) => ({ ...n, [id]: "" }));
+      await load();
+    } catch (e) {
+      setErr((e as Error).message);
     }
   };
 
@@ -140,6 +165,32 @@ export default function Work() {
         <div><b style={{ color: "#1f8a4c" }}>{counts.done}</b><span>خلص</span></div>
         <div><b>{agents.length}</b><span>وكيل</span></div>
       </div>
+
+      {approvals.length > 0 && (
+        <>
+          <h2>مستنية موافقتك ({approvals.length})</h2>
+          <div className="work-approvals">
+            {approvals.map((a) => (
+              <div key={a.id} className="work-apr">
+                <div className="work-apr-head">
+                  <b>{a.title}</b>
+                  <span className="muted">{a.requested_by} · {when(a.created_at)}</span>
+                </div>
+                <p className="work-apr-summary">{a.summary || "مفيش ملخص."}</p>
+                <input
+                  value={notes[a.id] || ""}
+                  onChange={(e) => setNotes((n) => ({ ...n, [a.id]: e.target.value }))}
+                  placeholder="ملاحظة للوكيل (مطلوبة لو رجّعت)"
+                />
+                <div className="work-apr-actions">
+                  <button className="btn primary" onClick={() => decide(a.id, "approved")}>وافق وسلّم</button>
+                  <button className="btn ghost" onClick={() => decide(a.id, "rejected")}>رجّع للتعديل</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
       <h2>مهمة جديدة</h2>
       <div className="work-new">

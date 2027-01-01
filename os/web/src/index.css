@@ -22,3 +22,9 @@
 .work-agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
 .work-agent { background: #0d0d0d; border: 1px solid #1e1e1e; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 3px; }
 .work-agent span { font-size: 12px; color: #FF6A00; }
+.work-approvals { display: grid; gap: 10px; }
+.work-apr { background: #0d0d0d; border: 1px solid #262626; border-inline-start: 4px solid #FF6A00; border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
+.work-apr-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.work-apr-summary { margin: 0; white-space: pre-wrap; font-size: 14px; line-height: 1.75; color: #cfcfcf; max-height: 190px; overflow: auto; }
+.work-apr input { background: #000; border: 1px solid #242424; color: #eee; border-radius: 9px; padding: 9px 12px; font: inherit; }
+.work-apr-actions { display: flex; gap: 8px; flex-wrap: wrap; }

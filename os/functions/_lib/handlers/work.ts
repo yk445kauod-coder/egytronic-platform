@@ -263,11 +263,23 @@ export async function decideApproval({ request, env, params }: Ctx) {
     now(),
     row.id,
   );
+  // Approval is what closes a task: the agent's work is done, the human says
+  // yes, and the task stops asking. Rejection is not a dead end either — the
+  // note goes back to the same agent as a new run, because retyping the
+  // feedback into a new task is exactly the work this screen exists to remove.
   if (row.task_id && decision === 'approved') {
-    await run(env, `UPDATE os_tasks SET status='review', updated_at=? WHERE id=? AND status='in_progress'`, now(), row.task_id);
+    await run(env, `UPDATE os_tasks SET status='done', updated_at=? WHERE id=?`, now(), row.task_id);
   }
   if (row.task_id && decision === 'rejected') {
-    await run(env, `UPDATE os_tasks SET status='blocked', updated_at=? WHERE id=?`, now(), row.task_id);
+    const note = str(b.note || '', 2000).trim();
+    const task = await first<any>(env, `SELECT * FROM os_tasks WHERE id=?`, row.task_id);
+    if (task) {
+      const detail = note ? `${task.detail || ''}\n\nملاحظة المالك: ${note}`.trim().slice(0, 8000) : task.detail;
+      await run(env, `UPDATE os_tasks SET detail=?, status='in_progress', updated_at=? WHERE id=?`, detail, now(), task.id);
+      if (b.rerun !== false) {
+        await startSession(env, task.agent_id, task.id, 'rework');
+      }
+    }
   }
   await audit(env, { actor: str(b.by || 'owner', 80), action: `approval.${decision}`, resource_type: 'approval', resource_id: row.id, detail: { note: b.note || null } });
   const updated = await first<any>(env, `SELECT * FROM os_approvals WHERE id=?`, row.id);

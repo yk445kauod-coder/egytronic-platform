@@ -254,6 +254,7 @@ export async function llm({ request, env }: Ctx) {
 }
 
 export async function callback({ request, env, runSession }: Ctx) {
+  let approvalId: string | null = null;
   const b = await request.json().catch(() => ({}) as any) as any;
   const sessionId = str(b.session_id, 80);
   if (!sessionId) return fail('session_id required', 422);
@@ -281,6 +282,32 @@ export async function callback({ request, env, runSession }: Ctx) {
     const nextStatus = status === 'failed' ? 'blocked' : 'review';
     await run(env, `UPDATE os_tasks SET status=?, updated_at=? WHERE id=?`, nextStatus, now(), session.task_id);
     if (b.outcome_id) await run(env, `UPDATE os_outcomes SET progress=MIN(100, progress+34), updated_at=? WHERE id=?`, now(), b.outcome_id);
+
+    // A finished task lands in review, which means nothing unless someone is
+    // asked. Ask here, once, so the delivery waits for a human instead of
+    // sitting in a queue nobody opens.
+    if (status !== 'failed' && !b.approval?.title) {
+      const open = await first<any>(env, `SELECT id FROM os_approvals WHERE task_id=? AND status='pending'`, session.task_id);
+      if (!open) {
+        const task = await first<any>(env, `SELECT title FROM os_tasks WHERE id=?`, session.task_id);
+        const aprId = id('apr');
+        await run(
+          env,
+          `INSERT INTO os_approvals (id, kind, title, summary, risk, status, requested_by, task_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)`,
+          aprId,
+          'delivery',
+          str(`تسليم: ${task?.title || 'مهمة'}`, 300),
+          str(result || '', 3000),
+          'low',
+          'pending',
+          str(b.agent || session.agent_slug || 'agent', 80),
+          session.task_id,
+          now(),
+        );
+        await audit(env, { action: 'approval.requested', resource_type: 'approval', resource_id: aprId, detail: { task_id: session.task_id } });
+        approvalId = aprId;
+      }
+    }
   }
 
   for (const doc of Array.isArray(b.memory) ? b.memory.slice(0, 10) : []) {
@@ -299,7 +326,6 @@ export async function callback({ request, env, runSession }: Ctx) {
     );
   }
 
-  let approvalId: string | null = null;
   if (b.approval?.title) {
     approvalId = id('apr');
     await run(
