@@ -13,12 +13,19 @@ async function priceCart(env: Env, tenantId: string, wanted: any[], code: string
   // The price comes from here, never from the browser: a variant is matched
   // against the product it belongs to, and an unknown one is simply ignored.
   const lines: { product: any; variant: any; qty: number; unit: number; name: string }[] = [];
+  // Stock is a budget per product, not per line: two variants of the same item
+  // used to be able to claim the whole shelf each.
+  const taken = new Map<string, number>();
   for (const w of (Array.isArray(wanted) ? wanted : []).slice(0, 40)) {
     const p = products.find((x) => x.id === String(w.id));
     if (!p) continue;
     const v = w.variant ? variants.find((x) => x.id === String(w.variant) && x.product_id === p.id) : null;
-    const qty = Math.max(1, Math.min(Number(p.stock) || 0, Number.parseInt(String(w.qty || 1), 10) || 1));
+    const already = taken.get(p.id) || 0;
+    const room = Math.max(0, (Number(p.stock) || 0) - already);
+    const ask = Math.max(1, Number.parseInt(String(w.qty || 1), 10) || 1);
+    const qty = Math.min(ask, room);
     if (!qty) continue;
+    taken.set(p.id, already + qty);
     const unit = p.price_cents + (v ? Number(v.extra_cents) || 0 : 0);
     lines.push({ product: p, variant: v, qty, unit, name: v ? `${p.name} — ${v.name}` : p.name });
   }
@@ -44,6 +51,22 @@ async function priceCart(env: Env, tenantId: string, wanted: any[], code: string
   return { lines, subtotal, discount, shipping, total: Math.max(0, subtotal - discount) + shipping, coupon, settings };
 }
 
+// A public shop form is a public door. Ten orders an hour from one address is a
+// person; five hundred is a script.
+async function throttled(env: Env, kind: string, ip: string, limit: number, minutes = 60) {
+  if (!ip) return false;
+  const seen = await first<any>(
+    env,
+    `SELECT COUNT(*) AS n FROM sh_hits WHERE kind=? AND ip=? AND ts > datetime('now', ?)`,
+    kind,
+    ip,
+    `-${minutes} minutes`,
+  );
+  if (Number(seen?.n) >= limit) return true;
+  await run(env, `INSERT INTO sh_hits (kind, ip) VALUES (?,?)`, kind, ip);
+  return false;
+}
+
 export const onRequest = async (context: any): Promise<Response> => {
   const env: Env = context.env;
   const slug = String(context.params.slug || '');
@@ -58,6 +81,10 @@ export const onRequest = async (context: any): Promise<Response> => {
 
   if (context.request.method === 'POST') {
     const b = (await context.request.json().catch(() => ({}))) as any;
+    const ip = context.request.headers.get('cf-connecting-ip') || '';
+    if (await throttled(env, 'quote', ip, 240, 60)) {
+      return Response.json({ error: 'طلبات كتير من الجهاز ده، استنى شوية.' }, { status: 429 });
+    }
     // A customer keeps their own order codes on their device; asking by code means
     // nobody can walk the phone book and read someone else's purchases.
     if (String(b.action || '') === 'mine') {
@@ -113,6 +140,10 @@ export const onRequest = async (context: any): Promise<Response> => {
       });
     }
 
+    if (await throttled(env, 'order', ip, 10, 60)) {
+      return Response.json({ error: 'طلبات كتير من الجهاز ده، جرّب بعد شوية أو كلمنا.' }, { status: 429 });
+    }
+
     const customer = String(b.customer || '').trim().slice(0, 80);
     const phone = String(b.phone || '').replace(/[^0-9+]/g, '').slice(0, 20);
     const address = String(b.address || '').trim().slice(0, 200);
@@ -126,7 +157,12 @@ export const onRequest = async (context: any): Promise<Response> => {
     if (!q.lines.length) return Response.json({ error: 'السلة فاضية أو الكمية مش متاحة.' }, { status: 422 });
 
     const orderId = id('or');
-    const code = 'OR-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+    // The code is the customer's only key to their order page, so it comes from
+    // crypto and carries ~30 bits instead of the four base36 characters it had.
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const code =
+      'OR-' +
+      Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => alphabet[b % alphabet.length]).join('');
     await run(
       env,
       `INSERT INTO sh_orders (id, tenant_id, code, customer, phone, address, total_cents, status,
@@ -135,10 +171,29 @@ export const onRequest = async (context: any): Promise<Response> => {
       orderId, tenant.id, code, customer, phone, `${address}${city ? ' — ' + city : ''}`, q.total, 'new',
       q.subtotal, q.discount, q.shipping, q.coupon ? q.coupon.code : '', 'cod', note,
     );
+    // Take the shelf first, one guarded decrement per line: the read in priceCart
+    // is a guess, this is the fact. If any line no longer has the quantity, put
+    // back what was taken and refuse, so two shoppers cannot sell the same bag.
+    const reserved: { id: string; qty: number }[] = [];
+    for (const line of q.lines) {
+      const took = await run(
+        env,
+        `UPDATE sh_products SET stock=stock-? WHERE id=? AND tenant_id=? AND stock>=?`,
+        line.qty,
+        line.product.id,
+        tenant.id,
+        line.qty,
+      );
+      if (!Number(took.meta?.changes)) {
+        for (const back of reserved) await run(env, `UPDATE sh_products SET stock=stock+? WHERE id=?`, back.qty, back.id);
+        await run(env, `DELETE FROM sh_orders WHERE id=?`, orderId);
+        return Response.json({ error: `${line.name}: الكمية خلصت أثناء الطلب. راجع السلة وكمّل.` }, { status: 409 });
+      }
+      reserved.push({ id: line.product.id, qty: line.qty });
+    }
     for (const line of q.lines) {
       await run(env, `INSERT INTO sh_order_items (id, order_id, product_id, name, price_cents, qty, variant) VALUES (?,?,?,?,?,?,?)`,
         id('oi'), orderId, line.product.id, line.name, line.unit, line.qty, line.variant ? line.variant.name : '');
-      await run(env, `UPDATE sh_products SET stock=MAX(0, stock-?) WHERE id=?`, line.qty, line.product.id);
     }
     if (q.coupon) await run(env, `UPDATE sh_coupons SET used=used+1 WHERE id=?`, q.coupon.id);
 
@@ -263,6 +318,25 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
           ${order.discount_cents ? `<tr><td>خصم ${esc(order.coupon)}</td><td>-${egp(order.discount_cents)}</td></tr>` : ''}
           <tr><td>الإجمالي</td><td>${egp(order.total_cents)}</td></tr>
         </table>
+        <p class="desc" style="margin-top:12px"><button class="btn light" type="button" id="follow">فعّل إشعارات الطلب</button> <span class="desc" id="pushmsg"></span></p>
+        <script>
+        (function(){
+          var SLUG=${JSON.stringify(slug)}, CODE=${JSON.stringify(order.code)}, VAPID=${JSON.stringify(String((env as any).VAPID_PUBLIC || ''))};
+          var btn=document.getElementById('follow'), msg=document.getElementById('pushmsg');
+          function key(s){var p=(s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/');var b=atob(p),o=new Uint8Array(b.length);for(var i=0;i<b.length;i++)o[i]=b.charCodeAt(i);return o}
+          if(!btn)return;
+          if(!('serviceWorker' in navigator)||!('PushManager' in window)||!VAPID){btn.hidden=true;return}
+          btn.onclick=async function(){
+            try{
+              var reg=await navigator.serviceWorker.register('/sw.js');
+              if(await Notification.requestPermission()!=='granted'){msg.textContent='الإذن مرفوض — فعّله من إعدادات المتصفح';return}
+              var sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key(VAPID)});
+              var r=await fetch('/api/push/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({slug:SLUG,code:CODE,subscription:sub.toJSON()})});
+              msg.textContent=r.ok?'هيوصلك إشعار لما الطلب يتشحن ✓':'مش قادرين نسجل الجهاز';
+            }catch(e){msg.textContent='خطأ: '+e.message}
+          };
+        })();
+        </script>
         <p class="desc">${esc(order.address || '')}</p>
         ${wa && !cancelled ? `<p style="margin-top:14px"><a class="btn" href="https://wa.me/${wa}?text=${waText}">اسأل على واتساب</a></p>` : ''}
         <p class="desc" style="margin-top:10px"><a href="/shop/${esc(slug)}">رجوع للمتجر</a></p></div>${footer()}`,
@@ -393,6 +467,7 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
       <script>
       const SLUG=${JSON.stringify(slug)}, KEY='cart_'+SLUG;
       const money=c=>(c/100).toLocaleString('ar-EG')+' ج.م';
+      const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
       let cart=JSON.parse(localStorage.getItem(KEY)||'{}');
       const save=()=>localStorage.setItem(KEY,JSON.stringify(cart));
       const toast=t=>{const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1600)};
@@ -408,7 +483,7 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
         const r=await fetch(location.pathname,{method:'POST',headers:{'content-type':'application/json'},
           body:JSON.stringify({action:'quote',items:items(),coupon:document.querySelector('[name=coupon]').value})});
         const d=await r.json();
-        document.getElementById('lines').innerHTML=Object.values(cart).map(i=>'<div class="cartline"><span>'+i.name+' ×'+i.qty+'</span><span>'+money(i.price*i.qty)+' <button data-del="'+k(i)+'" style="border:0;background:none;color:#a32626">×</button></span></div>').join('');
+        document.getElementById('lines').innerHTML=Object.values(cart).map(i=>'<div class="cartline"><span>'+esc(i.name)+' ×'+i.qty+'</span><span>'+money(i.price*i.qty)+' <button data-del="'+k(i)+'" style="border:0;background:none;color:#a32626">×</button></span></div>').join('');
         document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{delete cart[b.dataset.del];save();quote()});
         document.getElementById('sub').textContent=money(d.subtotal);
         document.getElementById('dis').textContent=d.discount?'-'+money(d.discount):'0';
@@ -454,8 +529,8 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
         panel.innerHTML='<b>طلباتي</b>'+d.orders.map(o=>{
           const again=o.items.filter(i=>i.active&&i.stock>0);
           return '<div class="cartline" style="align-items:flex-start;flex-direction:column;gap:4px">'
-            +'<span><b>'+o.code+'</b> · '+(STATUS[o.status]||o.status)+' · '+money(o.total)+'</span>'
-            +'<span class="desc" style="font-size:12px">'+o.items.map(i=>i.name+' ×'+i.qty).join('، ')+'</span>'
+            +'<span><b>'+esc(o.code)+'</b> · '+esc(STATUS[o.status]||o.status)+' · '+money(o.total)+'</span>'
+            +'<span class="desc" style="font-size:12px">'+o.items.map(i=>esc(i.name)+' ×'+i.qty).join('، ')+'</span>'
             +(again.length?'<button class="btn light" type="button" data-again="'+o.code+'">اطلب تاني</button>':'')
             +'</div>';
         }).join('');

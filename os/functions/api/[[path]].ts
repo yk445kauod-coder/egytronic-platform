@@ -41,6 +41,7 @@ const routes: [string, string, Handler][] = [
   ['POST', 'push/subscribe', push.subscribe],
   ['POST', 'push/unsubscribe', push.unsubscribe],
   ['POST', 'push/test', push.test],
+  ['POST', 'push/order', push.order],
 
   ['GET', 'agents', agents.listAgents],
   ['POST', 'agents', agents.createAgent],

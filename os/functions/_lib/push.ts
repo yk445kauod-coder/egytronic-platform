@@ -123,6 +123,33 @@ export async function sendPush(env: Env, sub: PushSub, payload: Record<string, u
 }
 
 /** One notification to every live subscription of a tenant; dead endpoints retire themselves. */
+/** Phones that asked to follow one order: the code is the only credential they
+ *  had, so a customer subscription is scoped to it and to its shop. */
+export async function pushRef(env: Env, tenantId: string, ref: string, payload: Record<string, unknown>) {
+  const { all, run } = await import('./db');
+  const subs = await all<any>(
+    env,
+    `SELECT * FROM push_subs WHERE tenant_id=? AND ref=? AND active=1 AND kind='customer'`,
+    tenantId,
+    ref,
+  );
+  let sent = 0;
+  for (const s of subs) {
+    const ok = await sendPush(env, s, JSON.stringify(payload));
+    await run(
+      env,
+      `UPDATE push_subs SET last_ok=?, failures=?, active=?, last_delivery=datetime('now'), last_note=? WHERE id=?`,
+      ok.ok ? 1 : 0,
+      ok.ok ? 0 : Number(s.failures || 0) + 1,
+      ok.ok || !ok.gone ? 1 : 0,
+      ok.detail,
+      s.id,
+    );
+    if (ok.ok) sent++;
+  }
+  return { subs: subs.length, sent };
+}
+
 export async function pushTenant(env: Env, tenantId: string, payload: Record<string, unknown>) {
   const { all, run } = await import('./db');
   const subs = await all<any>(env, `SELECT * FROM push_subs WHERE tenant_id=? AND active=1 AND kind='owner'`, tenantId);

@@ -1,5 +1,5 @@
 import { fail, json, type Env } from '../http';
-import { run } from '../db';
+import { first, run } from '../db';
 import { readSession } from '../owner_auth';
 import { pushTenant } from '../push';
 
@@ -49,4 +49,34 @@ export async function test({ request, env }: Ctx) {
     url: `/owner/${session.slug}`,
   });
   return json({ ok: true, ...result, configured: Boolean((env as any).VAPID_PUBLIC && (env as any).VAPID_PRIVATE) });
+}
+
+/** A customer has no cookie, only the order code they were given at checkout. */
+export async function order({ request, env }: Ctx) {
+  const b = (await request.json().catch(() => ({}))) as any;
+  const slug = String(b.slug || '');
+  const code = String(b.code || '').toUpperCase().slice(0, 12);
+  const sub = b.subscription || {};
+
+  const tenant = await first<any>(env, `SELECT id, name FROM bk_tenants WHERE slug=?`, slug);
+  if (!tenant) return fail('المتجر مش موجود', 404);
+  const found = await first<any>(env, `SELECT id, code FROM sh_orders WHERE tenant_id=? AND code=?`, tenant.id, code);
+  if (!found) return fail('مفيش طلب بالكود ده', 404);
+
+  const endpoint = String(sub.endpoint || '');
+  const p256dh = String(sub.keys?.p256dh || '');
+  const auth = String(sub.keys?.auth || '');
+  if (!/^https:\/\//.test(endpoint) || !p256dh || !auth) return fail('الاشتراك ناقص', 422);
+
+  await run(
+    env,
+    `INSERT INTO push_subs (endpoint, p256dh, auth, tenant_id, kind, ref) VALUES (?,?,?,?,'customer',?)
+     ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth, tenant_id=excluded.tenant_id, kind='customer', ref=excluded.ref, active=1, failures=0`,
+    endpoint,
+    p256dh,
+    auth,
+    tenant.id,
+    found.code,
+  );
+  return json({ ok: true });
 }

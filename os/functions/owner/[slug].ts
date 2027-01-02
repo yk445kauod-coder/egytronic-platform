@@ -3,6 +3,7 @@ import { put as storagePut } from '../_lib/storage';
 import { id, type Env } from '../_lib/http';
 import { checkOwner, cookie, makeSession, readSession } from '../_lib/owner_auth';
 import { telegram } from '../_lib/notify';
+import { pushRef } from '../_lib/push';
 
 const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
@@ -31,10 +32,11 @@ button.light{background:#fff;color:#171512}button.ghost{background:transparent;b
 .login{width:min(360px,92vw);margin:12vh auto;display:grid;gap:10px}.err{color:#a32626;font-size:13px}
 </style></head><body><div class="wrap">${body}</div></body></html>`;
 
-const loginPage = (name: string, err = '') => shell(`دخول ${name}`, `
+const loginPage = (name: string, err = '', slug = '', demo = false) => shell(`دخول ${name}`, `
 <div class="login"><h1>${esc(name)}</h1>
 <p class="muted">لوحة صاحب النشاط — رابطك الخاص، مش جزء من نظام Egytronic.</p>
 ${err ? `<p class="err">${esc(err)}</p>` : ''}
+${demo ? `<p style="margin:0 0 12px"><a class="btn" href="/owner/${slug}?demo=1">دخول الديمو من غير باسورد</a></p>` : ''}
 <form method="post" style="display:grid;gap:9px">
 <input type="hidden" name="action" value="login">
 <input name="login" placeholder="اسم الدخول" autocomplete="username" required>
@@ -251,12 +253,12 @@ export const onRequest = async (context: any): Promise<Response> => {
         slug,
         ip,
       );
-      if ((recent?.n || 0) >= 10) return html(loginPage(tenant.name, 'محاولات كتير. استنى عشر دقايق.'), 429);
+      if ((recent?.n || 0) >= 10) return html(loginPage(tenant.name, 'محاولات كتير. استنى عشر دقايق.', slug, Number((tenant as any).demo) === 1), 429);
 
       const session = await checkOwner(env, slug, String(form.get('login') || ''), String(form.get('password') || ''));
       if (!session) {
         await run(env, `INSERT INTO cl_login_fails (id, tenant_slug, ip) VALUES (?,?,?)`, id('lf'), slug, ip);
-        return html(loginPage(tenant.name, 'البيانات غلط.'), 401);
+        return html(loginPage(tenant.name, 'البيانات غلط.', slug, Number((tenant as any).demo) === 1), 401);
       }
       await run(env, `DELETE FROM cl_login_fails WHERE tenant_slug=? AND ip=?`, slug, ip);
       return new Response(null, {
@@ -265,7 +267,7 @@ export const onRequest = async (context: any): Promise<Response> => {
       });
     }
     const session = await readSession(context.request, env, slug);
-    if (!session) return html(loginPage(tenant.name, 'الجلسة انتهت، ادخل تاني.'), 401);
+    if (!session) return html(loginPage(tenant.name, 'الجلسة انتهت، ادخل تاني.', slug, Number((tenant as any).demo) === 1), 401);
     if (action === 'logout') {
       return new Response(null, { status: 303, headers: { location: `/owner/${slug}`, 'set-cookie': cookie(slug, '', 0) } });
     }
@@ -422,13 +424,40 @@ export const onRequest = async (context: any): Promise<Response> => {
         return html(await dashboard(env, session, slug, 'الطلب مش في مرحلة تسمح بالخطوة دي'), 409);
       }
       await run(env, `UPDATE sh_orders SET status=? WHERE id=? AND tenant_id=?`, to, owned.id, t);
+
+      const said: Record<string, string> = {
+        confirmed: 'طلبك اتأكد — بنجهزه',
+        shipped: 'طلبك في الطريق إليك',
+        delivered: 'طلبك وصل — بالهنا والشفا',
+        cancelled: 'طلبك اتلغى — لو مش متوقع كلمنا',
+      };
+      if (said[to]) {
+        await pushRef(env, t, owned.code, {
+          title: `طلب ${owned.code}`,
+          body: said[to],
+          url: `/shop/${slug}?order=${owned.code}`,
+          tag: `order-${owned.code}`,
+        }).catch(() => null);
+      }
       return back();
     }
-    return html(loginPage(tenant.name, 'طلب غير معروف'), 400);
+    return html(loginPage(tenant.name, 'طلب غير معروف', slug, Number((tenant as any).demo) === 1), 400);
+  }
+
+  // Shops marked demo are for showing the thing, not for selling, and their data
+  // is invented: one click in, no password to type while someone watches.
+  if (new URL(context.request.url).searchParams.get('demo') === '1' && Number((tenant as any).demo) === 1) {
+    return new Response(null, {
+      status: 303,
+      headers: {
+        location: `/owner/${slug}?m=${encodeURIComponent('وضع الديمو — البيانات تجريبية')}`,
+        'set-cookie': cookie(slug, await makeSession({ tenant_id: tenant.id, slug, login: 'demo', name: tenant.name }, env)),
+      },
+    });
   }
 
   const session = await readSession(context.request, env, slug);
-  if (!session) return html(loginPage(tenant.name));
+  if (!session) return html(loginPage(tenant.name, '', slug, Number((tenant as any).demo) === 1));
   const q = new URL(context.request.url).searchParams;
   const slip = q.get('slip');
   if (slip) return html(await slipPage(env, session, slug, slip));
