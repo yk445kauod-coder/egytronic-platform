@@ -29,17 +29,24 @@ STEPS = {
     "landing page": ["الهوية والنصوص", "نموذج تواصل", "تحسين سرعة وأرشفة"],
     "design system": ["الألوان والخطوط", "المكوّنات المستخدمة فقط"],
     "ai agent": ["الهوية", "توصيل الموديل", "حدود الصلاحيات"],
+    "helpdesk": ["الهوية", "قنوات الدعم (واتساب/بريد)", "قوالب الردود", "تقارير سرعة الرد"],
+    "analytics": ["الهوية", "ربط مصادر البيانات", "لوحات جاهزة للعميل", "صلاحيات المشاهدة"],
+    "project management": ["الهوية", "أعمدة اللوحة تناسب الشغل", "ربط الفريق", "تقارير أسبوعية"],
+    "docs": ["الهوية", "هيكل المحتوى", "البحث العربي", "ربط الموقع"],
 }
 ARABIC = {
     "erp": "نظام إدارة موارد", "crm": "إدارة عملاء ومتابعة", "pos": "نقطة بيع كاشير",
     "admin dashboard": "لوحة تحكم إدارية", "saas starter": "منصة اشتراكات",
     "ecommerce": "متجر إلكتروني", "booking": "حجز مواعيد", "invoice": "فواتير ومحاسبة",
     "landing page": "صفحة هبوط", "design system": "نظام تصميم", "ai agent": "وكيل ذكاء اصطناعي",
+    "helpdesk": "دعم عملاء", "analytics": "تحليلات ولوحات بيانات",
+    "project management": "إدارة مشاريع", "docs": "قاعدة معرفة ودوكيومنتيشن",
 }
 DEPARTMENT = {
     "erp": "engineering", "crm": "sales", "pos": "engineering", "admin dashboard": "engineering",
     "saas starter": "engineering", "ecommerce": "engineering", "booking": "engineering",
     "invoice": "finance", "landing page": "marketing", "design system": "design", "ai agent": "engineering",
+    "helpdesk": "support", "analytics": "data", "project management": "operations", "docs": "support",
 }
 
 CURATED = {
@@ -59,6 +66,10 @@ CURATED = {
                      "cruip/open-react-template", "nordicgiant2/react-nice-resume-template"],
     "design system": ["shadcn-ui/ui", "mui/material-ui", "radix-ui/primitives", "uswds/uswds"],
     "ai agent": ["langchain-ai/langchain", "langflow-ai/langflow", "browser-use/browser-use", "OpenHands/OpenHands"],
+    "helpdesk": ["chatwoot/chatwoot", "zammad/zammad", "freescout-help-desk/freescout"],
+    "analytics": ["apache/superset", "umami-software/umami", "PostHog/posthog", "metabase/metabase"],
+    "project management": ["kanboard/kanboard", "wekan/wekan", "mattermost/focalboard"],
+    "docs": ["BookStackApp/BookStack", "facebook/docusaurus", "squidfunk/mkdocs-material"],
 }
 
 # A search can file a repo under the wrong shelf; these are corrections, and the
@@ -72,6 +83,15 @@ SEARCH = {
     "crm": "topic:crm stars:>800",
     "booking": "topic:appointment-scheduling stars:>150",
     "invoice": "topic:invoicing stars:>100",
+    "pos": "topic:point-of-sale stars:>150",
+    "admin dashboard": "topic:admin-dashboard stars:>1500",
+    "saas starter": "topic:saas-starter stars:>300",
+    "ecommerce": "topic:ecommerce stars:>1500",
+    "landing page": "topic:landing-page stars:>800",
+    "analytics": "topic:analytics stars:>2000",
+    "helpdesk": "topic:helpdesk stars:>500",
+    "project management": "topic:kanban stars:>700",
+    "docs": "topic:documentation stars:>3000",
 }
 
 
@@ -113,7 +133,8 @@ def row_for(item, category):
 
 PRICES = {"erp": 9000, "crm": 7000, "pos": 6000, "admin dashboard": 5000, "saas starter": 8000,
           "ecommerce": 7000, "booking": 4500, "invoice": 5000, "landing page": 2500,
-          "design system": 4000, "ai agent": 8000}
+          "design system": 4000, "ai agent": 8000, "helpdesk": 6000, "analytics": 7000,
+          "project management": 5500, "docs": 4000}
 
 
 def sql_str(value):
@@ -157,7 +178,7 @@ def main():
     rows, seen = [], set()
     for category, repos in CURATED.items():
         for full in repos:
-            if "/" not in full or "..." in full or full in seen:
+            if "/" not in full or "..." in full or full.lower() in seen:
                 continue
             try:
                 item = api(f"/repos/{full}")
@@ -167,7 +188,7 @@ def main():
             if not usable(item):
                 print(f"skip {full}: {license_of(item)}", file=sys.stderr)
                 continue
-            seen.add(full)
+            seen.add(full.lower())
             rows.append(row_for(item, category))
             time.sleep(0.4)
 
@@ -178,13 +199,23 @@ def main():
             print(f"search {category}: {e}", file=sys.stderr)
             items = []
         for item in items:
-            if item["full_name"] in seen or item["full_name"] in DROP or not usable(item):
+            # GitHub reports the same repository with different casing across
+            # endpoints, and `repo` is UNIQUE, so the key is lowercased.
+            if item["full_name"].lower() in seen or item["full_name"] in DROP or not usable(item):
                 continue
-            seen.add(item["full_name"])
+            seen.add(item["full_name"].lower())
             rows.append(row_for(item, MOVE.get(item["full_name"], category)))
         time.sleep(2)
 
     rows.sort(key=lambda r: (r["category"], -r["stars"]))
+    uniq, by_repo = [], set()
+    for r in rows:
+        key = r["repo"].lower()
+        if key in by_repo:
+            continue
+        by_repo.add(key)
+        uniq.append(r)
+    rows = uniq
     os.makedirs("catalog", exist_ok=True)
     with open("catalog/templates.json", "w") as f:
         json.dump(rows, f, ensure_ascii=False, indent=1)

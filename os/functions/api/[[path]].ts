@@ -80,6 +80,7 @@ const routes: [string, string, Handler][] = [
   ['POST', 'triggers/:slug/run', work.runTrigger],
 
   ['GET', 'templates', catalog.listTemplates],
+  ['POST', 'templates/:id/use', catalog.useTemplate],
   ['GET', 'products', catalog.listProducts],
   ['POST', 'publish', catalog.publish],
   ['POST', 'menu/publish', catalog.publishMenu],

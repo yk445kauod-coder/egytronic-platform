@@ -20,7 +20,7 @@
   "name": "AdminLTE",
   "repo": "ColorlibHQ/AdminLTE",
   "url": "https://github.com/ColorlibHQ/AdminLTE",
-  "stars": 45726,
+  "stars": 45725,
   "stack": "Astro",
   "license": "MIT",
   "category": "admin dashboard",
@@ -43,6 +43,23 @@
   "category": "admin dashboard",
   "use_case": "لوحة تحكم إدارية",
   "description": "Free and open source admin dashboard UI kit built on Bootstrap: 100+ pages, 7000+ icons, dark mode, RTL.",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
+  "name": "appsmith",
+  "repo": "appsmithorg/appsmith",
+  "url": "https://github.com/appsmithorg/appsmith",
+  "stars": 41440,
+  "stack": "TypeScript",
+  "license": "Apache-2.0",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": "Platform to build admin panels, internal tools, and dashboards. Integrates with 25+ databases and any API.",
   "department": "engineering",
   "customization": [
    "استبدال الألوان والخط",
@@ -119,6 +136,40 @@
   ]
  },
  {
+  "name": "gentelella",
+  "repo": "ColorlibHQ/gentelella",
+  "url": "https://github.com/ColorlibHQ/gentelella",
+  "stars": 21615,
+  "stack": "HTML",
+  "license": "MIT",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": "Free admin dashboard template — vanilla JS, SCSS, Vite 8. No Bootstrap, no jQuery.",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
+  "name": "vue-admin-better",
+  "repo": "zxwk1998/vue-admin-better",
+  "url": "https://github.com/zxwk1998/vue-admin-better",
+  "stars": 18945,
+  "stack": "Vue",
+  "license": "MIT",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": "🎉 vue admin,vue3 admin,vue3.0 admin,vue后台管理,vue-admin,vue3.0-admin,admin,vue-admin,vue-element-admin,ant-design,vab admin pro,vab admin plus,vue admin plus,vue admin pro ",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
   "name": "shadcn-admin",
   "repo": "satnaing/shadcn-admin",
   "url": "https://github.com/satnaing/shadcn-admin",
@@ -139,7 +190,7 @@
   "name": "coreui-free-bootstrap-admin-template",
   "repo": "coreui/coreui-free-bootstrap-admin-template",
   "url": "https://github.com/coreui/coreui-free-bootstrap-admin-template",
-  "stars": 12281,
+  "stars": 12280,
   "stack": "HTML",
   "license": "MIT",
   "category": "admin dashboard",
@@ -173,7 +224,7 @@
   "name": "langflow",
   "repo": "langflow-ai/langflow",
   "url": "https://github.com/langflow-ai/langflow",
-  "stars": 157635,
+  "stars": 157636,
   "stack": "Python",
   "license": "MIT",
   "category": "ai agent",
@@ -190,7 +241,7 @@
   "name": "langchain",
   "repo": "langchain-ai/langchain",
   "url": "https://github.com/langchain-ai/langchain",
-  "stars": 151451,
+  "stars": 151452,
   "stack": "Python",
   "license": "MIT",
   "category": "ai agent",
@@ -207,7 +258,7 @@
   "name": "browser-use",
   "repo": "browser-use/browser-use",
   "url": "https://github.com/browser-use/browser-use",
-  "stars": 124918,
+  "stars": 124928,
   "stack": "Python",
   "license": "MIT",
   "category": "ai agent",
@@ -224,7 +275,7 @@
   "name": "OpenHands",
   "repo": "OpenHands/OpenHands",
   "url": "https://github.com/OpenHands/OpenHands",
-  "stars": 96862,
+  "stars": 96869,
   "stack": "TypeScript",
   "license": "MIT",
   "category": "ai agent",
@@ -238,10 +289,100 @@
   ]
  },
  {
+  "name": "superset",
+  "repo": "apache/superset",
+  "url": "https://github.com/apache/superset",
+  "stars": 76167,
+  "stack": "Python",
+  "license": "Apache-2.0",
+  "category": "analytics",
+  "use_case": "تحليلات ولوحات بيانات",
+  "description": "Apache Superset is a Data Visualization and Data Exploration Platform",
+  "department": "data",
+  "customization": [
+   "الهوية",
+   "ربط مصادر البيانات",
+   "لوحات جاهزة للعميل",
+   "صلاحيات المشاهدة"
+  ]
+ },
+ {
+  "name": "ClickHouse",
+  "repo": "ClickHouse/ClickHouse",
+  "url": "https://github.com/ClickHouse/ClickHouse",
+  "stars": 51895,
+  "stack": "C++",
+  "license": "Apache-2.0",
+  "category": "analytics",
+  "use_case": "تحليلات ولوحات بيانات",
+  "description": "ClickHouse® is a real-time analytics database management system",
+  "department": "data",
+  "customization": [
+   "الهوية",
+   "ربط مصادر البيانات",
+   "لوحات جاهزة للعميل",
+   "صلاحيات المشاهدة"
+  ]
+ },
+ {
+  "name": "duckdb",
+  "repo": "duckdb/duckdb",
+  "url": "https://github.com/duckdb/duckdb",
+  "stars": 44788,
+  "stack": "C++",
+  "license": "MIT",
+  "category": "analytics",
+  "use_case": "تحليلات ولوحات بيانات",
+  "description": "DuckDB is a high-performance analytical database system",
+  "department": "data",
+  "customization": [
+   "الهوية",
+   "ربط مصادر البيانات",
+   "لوحات جاهزة للعميل",
+   "صلاحيات المشاهدة"
+  ]
+ },
+ {
+  "name": "umami",
+  "repo": "umami-software/umami",
+  "url": "https://github.com/umami-software/umami",
+  "stars": 41209,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "analytics",
+  "use_case": "تحليلات ولوحات بيانات",
+  "description": "Umami is a privacy-first web and product analytics platform. Traffic, campaigns, behavior, conversions, and revenue in one place. No cookies, no surveillance, self-hosted or in the cloud.",
+  "department": "data",
+  "customization": [
+   "الهوية",
+   "ربط مصادر البيانات",
+   "لوحات جاهزة للعميل",
+   "صلاحيات المشاهدة"
+  ]
+ },
+ {
+  "name": "awesome-datascience",
+  "repo": "academic/awesome-datascience",
+  "url": "https://github.com/academic/awesome-datascience",
+  "stars": 30446,
+  "stack": "",
+  "license": "MIT",
+  "category": "analytics",
+  "use_case": "تحليلات ولوحات بيانات",
+  "description": ":memo: An awesome Data Science repository to learn and apply for real world problems.",
+  "department": "data",
+  "customization": [
+   "الهوية",
+   "ربط مصادر البيانات",
+   "لوحات جاهزة للعميل",
+   "صلاحيات المشاهدة"
+  ]
+ },
+ {
   "name": "cal.diy",
   "repo": "calcom/cal.diy",
   "url": "https://github.com/calcom/cal.diy",
-  "stars": 51232,
+  "stars": 51235,
   "stack": "TypeScript",
   "license": "MIT",
   "category": "booking",
@@ -360,7 +501,7 @@
   "name": "laravel-crm",
   "repo": "krayin/laravel-crm",
   "url": "https://github.com/krayin/laravel-crm",
-  "stars": 24483,
+  "stars": 24484,
   "stack": "PHP",
   "license": "MIT",
   "category": "crm",
@@ -396,7 +537,7 @@
   "name": "ui",
   "repo": "shadcn-ui/ui",
   "url": "https://github.com/shadcn-ui/ui",
-  "stars": 132318,
+  "stars": 132324,
   "stack": "TypeScript",
   "license": "MIT",
   "category": "design system",
@@ -412,7 +553,7 @@
   "name": "material-ui",
   "repo": "mui/material-ui",
   "url": "https://github.com/mui/material-ui",
-  "stars": 99620,
+  "stars": 99621,
   "stack": "JavaScript",
   "license": "MIT",
   "category": "design system",
@@ -441,6 +582,150 @@
   ]
  },
  {
+  "name": "storybook",
+  "repo": "storybookjs/storybook",
+  "url": "https://github.com/storybookjs/storybook",
+  "stars": 92133,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "docs",
+  "use_case": "قاعدة معرفة ودوكيومنتيشن",
+  "description": "Storybook is the industry standard workshop for building, documenting, and testing UI components in isolation",
+  "department": "support",
+  "customization": [
+   "الهوية",
+   "هيكل المحتوى",
+   "البحث العربي",
+   "ربط الموقع"
+  ]
+ },
+ {
+  "name": "mermaid",
+  "repo": "mermaid-js/mermaid",
+  "url": "https://github.com/mermaid-js/mermaid",
+  "stars": 91745,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "docs",
+  "use_case": "قاعدة معرفة ودوكيومنتيشن",
+  "description": "Generation of diagrams like flowcharts or sequence diagrams from text in a similar manner as markdown",
+  "department": "support",
+  "customization": [
+   "الهوية",
+   "هيكل المحتوى",
+   "البحث العربي",
+   "ربط الموقع"
+  ]
+ },
+ {
+  "name": "docusaurus",
+  "repo": "meta/docusaurus",
+  "url": "https://github.com/meta/docusaurus",
+  "stars": 67044,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "docs",
+  "use_case": "قاعدة معرفة ودوكيومنتيشن",
+  "description": "Easy to maintain open source documentation websites.",
+  "department": "support",
+  "customization": [
+   "الهوية",
+   "هيكل المحتوى",
+   "البحث العربي",
+   "ربط الموقع"
+  ]
+ },
+ {
+  "name": "professional-programming",
+  "repo": "charlax/professional-programming",
+  "url": "https://github.com/charlax/professional-programming",
+  "stars": 51751,
+  "stack": "Python",
+  "license": "MIT",
+  "category": "docs",
+  "use_case": "قاعدة معرفة ودوكيومنتيشن",
+  "description": "A collection of learning resources for curious software engineers",
+  "department": "support",
+  "customization": [
+   "الهوية",
+   "هيكل المحتوى",
+   "البحث العربي",
+   "ربط الموقع"
+  ]
+ },
+ {
+  "name": "cheat.sh",
+  "repo": "chubin/cheat.sh",
+  "url": "https://github.com/chubin/cheat.sh",
+  "stars": 41937,
+  "stack": "Python",
+  "license": "MIT",
+  "category": "docs",
+  "use_case": "قاعدة معرفة ودوكيومنتيشن",
+  "description": "the only cheat sheet you need",
+  "department": "support",
+  "customization": [
+   "الهوية",
+   "هيكل المحتوى",
+   "البحث العربي",
+   "ربط الموقع"
+  ]
+ },
+ {
+  "name": "mkdocs-material",
+  "repo": "squidfunk/mkdocs-material",
+  "url": "https://github.com/squidfunk/mkdocs-material",
+  "stars": 27695,
+  "stack": "Python",
+  "license": "MIT",
+  "category": "docs",
+  "use_case": "قاعدة معرفة ودوكيومنتيشن",
+  "description": "Documentation that simply works",
+  "department": "support",
+  "customization": [
+   "الهوية",
+   "هيكل المحتوى",
+   "البحث العربي",
+   "ربط الموقع"
+  ]
+ },
+ {
+  "name": "BookStack",
+  "repo": "BookStackApp/BookStack",
+  "url": "https://github.com/BookStackApp/BookStack",
+  "stars": 19199,
+  "stack": "PHP",
+  "license": "MIT",
+  "category": "docs",
+  "use_case": "قاعدة معرفة ودوكيومنتيشن",
+  "description": "NOW MANAGED ON CODEBERG",
+  "department": "support",
+  "customization": [
+   "الهوية",
+   "هيكل المحتوى",
+   "البحث العربي",
+   "ربط الموقع"
+  ]
+ },
+ {
+  "name": "bagisto",
+  "repo": "bagisto/bagisto",
+  "url": "https://github.com/bagisto/bagisto",
+  "stars": 28737,
+  "stack": "PHP",
+  "license": "MIT",
+  "category": "ecommerce",
+  "use_case": "متجر إلكتروني",
+  "description": "Open Source eCommerce & Multi-Vendor Marketplace Platform Built with Laravel for Enterprise-Scale Commerce, Supporting 10M+ SKUs",
+  "department": "engineering",
+  "customization": [
+   "الهوية والصور",
+   "الشحن والمحافظات",
+   "الدفع عند الاستلام",
+   "ربط المخزون"
+  ]
+ },
+ {
   "name": "saleor",
   "repo": "saleor/saleor",
   "url": "https://github.com/saleor/saleor",
@@ -462,7 +747,7 @@
   "name": "spree",
   "repo": "spree/spree",
   "url": "https://github.com/spree/spree",
-  "stars": 15923,
+  "stars": 15924,
   "stack": "Ruby",
   "license": "BSD-3-Clause",
   "category": "ecommerce",
@@ -480,7 +765,7 @@
   "name": "Sylius",
   "repo": "Sylius/Sylius",
   "url": "https://github.com/Sylius/Sylius",
-  "stars": 8589,
+  "stars": 8590,
   "stack": "PHP",
   "license": "MIT",
   "category": "ecommerce",
@@ -498,7 +783,7 @@
   "name": "aureuserp",
   "repo": "aureuserp/aureuserp",
   "url": "https://github.com/aureuserp/aureuserp",
-  "stars": 12605,
+  "stars": 12609,
   "stack": "PHP",
   "license": "MIT",
   "category": "erp",
@@ -534,7 +819,7 @@
   "name": "gauzy",
   "repo": "ever-co/gauzy",
   "url": "https://github.com/ever-co/gauzy",
-  "stars": 9003,
+  "stars": 9001,
   "stack": "TypeScript",
   "license": "Apache-2.0",
   "category": "erp",
@@ -621,6 +906,60 @@
   ]
  },
  {
+  "name": "botpress",
+  "repo": "botpress/botpress",
+  "url": "https://github.com/botpress/botpress",
+  "stars": 15041,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "helpdesk",
+  "use_case": "دعم عملاء",
+  "description": "Botpress is the AI agent platform for customer support. This repo holds the integrations, SDK, CLI and plugins.",
+  "department": "support",
+  "customization": [
+   "الهوية",
+   "قنوات الدعم (واتساب/بريد)",
+   "قوالب الردود",
+   "تقارير سرعة الرد"
+  ]
+ },
+ {
+  "name": "p2p",
+  "repo": "miroslavpejic85/p2p",
+  "url": "https://github.com/miroslavpejic85/p2p",
+  "stars": 4106,
+  "stack": "C#",
+  "license": "MIT",
+  "category": "helpdesk",
+  "use_case": "دعم عملاء",
+  "description": "🖥️ P2P Remote Desktop - Portable peer-to-peer remote desktop with no installation required.",
+  "department": "support",
+  "customization": [
+   "الهوية",
+   "قنوات الدعم (واتساب/بريد)",
+   "قوالب الردود",
+   "تقارير سرعة الرد"
+  ]
+ },
+ {
+  "name": "gerev",
+  "repo": "GerevAI/gerev",
+  "url": "https://github.com/GerevAI/gerev",
+  "stars": 2794,
+  "stack": "Python",
+  "license": "MIT",
+  "category": "helpdesk",
+  "use_case": "دعم عملاء",
+  "description": "🧠 AI-powered enterprise search engine 🔎",
+  "department": "support",
+  "customization": [
+   "الهوية",
+   "قنوات الدعم (واتساب/بريد)",
+   "قوالب الردود",
+   "تقارير سرعة الرد"
+  ]
+ },
+ {
   "name": "SolidInvoice",
   "repo": "SolidInvoice/SolidInvoice",
   "url": "https://github.com/SolidInvoice/SolidInvoice",
@@ -636,6 +975,125 @@
    "ضريبة القيمة المضافة",
    "ترقيم الفواتير",
    "تصدير للإكسل"
+  ]
+ },
+ {
+  "name": "ui-ux-pro-max-skill",
+  "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+  "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+  "stars": 178423,
+  "stack": "Python",
+  "license": "MIT",
+  "category": "landing page",
+  "use_case": "صفحة هبوط",
+  "description": "An AI skill that provides design intelligence for building professional UI/UX across multiple platforms.",
+  "department": "marketing",
+  "customization": [
+   "الهوية والنصوص",
+   "نموذج تواصل",
+   "تحسين سرعة وأرشفة"
+  ]
+ },
+ {
+  "name": "awesome-design-md",
+  "repo": "VoltAgent/awesome-design-md",
+  "url": "https://github.com/VoltAgent/awesome-design-md",
+  "stars": 150744,
+  "stack": "",
+  "license": "MIT",
+  "category": "landing page",
+  "use_case": "صفحة هبوط",
+  "description": "A collection of DESIGN.md files analysis by popular brand design systems. Drop one into your project and let coding agents generate a matching UI.",
+  "department": "marketing",
+  "customization": [
+   "الهوية والنصوص",
+   "نموذج تواصل",
+   "تحسين سرعة وأرشفة"
+  ]
+ },
+ {
+  "name": "taste-skill",
+  "repo": "Leonxlnx/taste-skill",
+  "url": "https://github.com/Leonxlnx/taste-skill",
+  "stars": 136575,
+  "stack": "JavaScript",
+  "license": "MIT",
+  "category": "landing page",
+  "use_case": "صفحة هبوط",
+  "description": "Agent skills that give coding agents taste: art direction, reference images and a browser check instead of generic AI pages",
+  "department": "marketing",
+  "customization": [
+   "الهوية والنصوص",
+   "نموذج تواصل",
+   "تحسين سرعة وأرشفة"
+  ]
+ },
+ {
+  "name": "kit",
+  "repo": "HugoBlox/kit",
+  "url": "https://github.com/HugoBlox/kit",
+  "stars": 9834,
+  "stack": "HTML",
+  "license": "MIT",
+  "category": "landing page",
+  "use_case": "صفحة هبوط",
+  "description": "🧱 Describe your site, AI builds it, you own it as Markdown. Snap together Tailwind blocks like Lego — landing pages, blogs, portfolios, docs & more. No AI slop. Free to deploy anywhere 👇",
+  "department": "marketing",
+  "customization": [
+   "الهوية والنصوص",
+   "نموذج تواصل",
+   "تحسين سرعة وأرشفة"
+  ]
+ },
+ {
+  "name": "scroll-craft",
+  "repo": "nateherkai/scroll-craft",
+  "url": "https://github.com/nateherkai/scroll-craft",
+  "stars": 6869,
+  "stack": "JavaScript",
+  "license": "MIT",
+  "category": "landing page",
+  "use_case": "صفحة هبوط",
+  "description": "An agent skill for building premium, immersive, scroll-driven websites. Works with Codex, Claude Code, and other coding agents. Also available as a Claude Code plugin.",
+  "department": "marketing",
+  "customization": [
+   "الهوية والنصوص",
+   "نموذج تواصل",
+   "تحسين سرعة وأرشفة"
+  ]
+ },
+ {
+  "name": "ant-design-landing",
+  "repo": "ant-design/ant-design-landing",
+  "url": "https://github.com/ant-design/ant-design-landing",
+  "stars": 6544,
+  "stack": "JavaScript",
+  "license": "MIT",
+  "category": "landing page",
+  "use_case": "صفحة هبوط",
+  "description": ":mountain_bicyclist: Landing Pages of Ant Design System",
+  "department": "marketing",
+  "customization": [
+   "الهوية والنصوص",
+   "نموذج تواصل",
+   "تحسين سرعة وأرشفة"
+  ]
+ },
+ {
+  "name": "astrowind",
+  "repo": "arthelokyo/astrowind",
+  "url": "https://github.com/arthelokyo/astrowind",
+  "stars": 6236,
+  "stack": "Astro",
+  "license": "MIT",
+  "category": "landing page",
+  "use_case": "صفحة هبوط",
+  "description": "⭕️ AstroWind: A free template using Astro v7 and Tailwind CSS v4. Astro starter theme.",
+  "department": "marketing",
+  "customization": [
+   "الهوية والنصوص",
+   "نموذج تواصل",
+   "تحسين سرعة وأرشفة"
   ]
  },
  {
@@ -763,6 +1221,131 @@
   ]
  },
  {
+  "name": "vibe-kanban",
+  "repo": "BloopAI/vibe-kanban",
+  "url": "https://github.com/BloopAI/vibe-kanban",
+  "stars": 29146,
+  "stack": "Rust",
+  "license": "Apache-2.0",
+  "category": "project management",
+  "use_case": "إدارة مشاريع",
+  "description": "Get 10X more out of Claude Code, Codex or any coding agent",
+  "department": "ops",
+  "customization": [
+   "الهوية",
+   "أعمدة اللوحة تناسب الشغل",
+   "ربط الفريق",
+   "تقارير أسبوعية"
+  ]
+ },
+ {
+  "name": "wekan",
+  "repo": "wekan/wekan",
+  "url": "https://github.com/wekan/wekan",
+  "stars": 21205,
+  "stack": "JavaScript",
+  "license": "MIT",
+  "category": "project management",
+  "use_case": "إدارة مشاريع",
+  "description": "FLOSS kanban, built with Meteor. Official Public Support at GitHub issues only. Official Private Pre-Paid Support at https://wekan.fi/commercial-support/ only. Translation PRs to imports/i18n/data/en.i18n.json, other translations at https://app.transifex.com/wekan/wekan . No telemetry.",
+  "department": "ops",
+  "customization": [
+   "الهوية",
+   "أعمدة اللوحة تناسب الشغل",
+   "ربط الفريق",
+   "تقارير أسبوعية"
+  ]
+ },
+ {
+  "name": "edict",
+  "repo": "cft0808/edict",
+  "url": "https://github.com/cft0808/edict",
+  "stars": 17192,
+  "stack": "Python",
+  "license": "MIT",
+  "category": "project management",
+  "use_case": "إدارة مشاريع",
+  "description": "🏛️ 三省六部制 · OpenClaw Multi-Agent Orchestration System — 9 specialized AI agents with real-time dashboard, model config, and full audit trails",
+  "department": "ops",
+  "customization": [
+   "الهوية",
+   "أعمدة اللوحة تناسب الشغل",
+   "ربط الفريق",
+   "تقارير أسبوعية"
+  ]
+ },
+ {
+  "name": "onedev",
+  "repo": "theonedev/onedev",
+  "url": "https://github.com/theonedev/onedev",
+  "stars": 15454,
+  "stack": "Java",
+  "license": "MIT",
+  "category": "project management",
+  "use_case": "إدارة مشاريع",
+  "description": "The Unified and Autonomous Development Platform",
+  "department": "ops",
+  "customization": [
+   "الهوية",
+   "أعمدة اللوحة تناسب الشغل",
+   "ربط الفريق",
+   "تقارير أسبوعية"
+  ]
+ },
+ {
+  "name": "kaneo",
+  "repo": "usekaneo/kaneo",
+  "url": "https://github.com/usekaneo/kaneo",
+  "stars": 10214,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "project management",
+  "use_case": "إدارة مشاريع",
+  "description": "⚡ Project management that doesn't become the project. Boards, Gantt charts, and GitHub integration. Self-host it or use Kaneo Cloud.",
+  "department": "ops",
+  "customization": [
+   "الهوية",
+   "أعمدة اللوحة تناسب الشغل",
+   "ربط الفريق",
+   "تقارير أسبوعية"
+  ]
+ },
+ {
+  "name": "kanboard",
+  "repo": "kanboard/kanboard",
+  "url": "https://github.com/kanboard/kanboard",
+  "stars": 10032,
+  "stack": "PHP",
+  "license": "MIT",
+  "category": "project management",
+  "use_case": "إدارة مشاريع",
+  "description": "Kanban project management software",
+  "department": "ops",
+  "customization": [
+   "الهوية",
+   "أعمدة اللوحة تناسب الشغل",
+   "ربط الفريق",
+   "تقارير أسبوعية"
+  ]
+ },
+ {
+  "name": "open-saas",
+  "repo": "wasp-lang/open-saas",
+  "url": "https://github.com/wasp-lang/open-saas",
+  "stars": 16715,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "saas starter",
+  "use_case": "منصة اشتراكات",
+  "description": "A 100% free modern JS SaaS boilerplate (React, NodeJS, Prisma). Full-featured: Auth (email, google, github, slack, MS), Email sending, Background jobs, Landing page, Payments (Stripe, Polar.sh), Shadcn UI, S3 file upload. AI-ready with tailored AGENTS.md, skills, and Claude Code plugin. One cmd deploy. Powered by Wasp full-stack framework.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "بوابة الدفع المحلي",
+   "خطط الأسعار"
+  ]
+ },
+ {
   "name": "saas-starter",
   "repo": "nextjs/saas-starter",
   "url": "https://github.com/nextjs/saas-starter",
@@ -814,6 +1397,23 @@
   ]
  },
  {
+  "name": "next-saas-stripe-starter",
+  "repo": "mickasmt/next-saas-stripe-starter",
+  "url": "https://github.com/mickasmt/next-saas-stripe-starter",
+  "stars": 3029,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "saas starter",
+  "use_case": "منصة اشتراكات",
+  "description": "Open-source SaaS Starter with User Roles, Organizations & Admin Panel. Built using Next.js 16, Better Auth, Drizzle, Neon, Fumadocs, Shadcn/ui, Stripe, Server Actions.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "بوابة الدفع المحلي",
+   "خطط الأسعار"
+  ]
+ },
+ {
   "name": "next-saas-starter",
   "repo": "Blazity/next-saas-starter",
   "url": "https://github.com/Blazity/next-saas-starter",
@@ -823,6 +1423,74 @@
   "category": "saas starter",
   "use_case": "منصة اشتراكات",
   "description": "⚡️ Free Next.js responsive landing page template for SaaS products made using JAMStack architecture.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "بوابة الدفع المحلي",
+   "خطط الأسعار"
+  ]
+ },
+ {
+  "name": "a7s-builder",
+  "repo": "A7s-AI/a7s-builder",
+  "url": "https://github.com/A7s-AI/a7s-builder",
+  "stars": 946,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "saas starter",
+  "use_case": "منصة اشتراكات",
+  "description": "Wish-driven coding for production-grade products — Agent-native full-stack builder for Cloudflare Workers, D1, R2, payments & A7s Analytics. (MIT)",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "بوابة الدفع المحلي",
+   "خطط الأسعار"
+  ]
+ },
+ {
+  "name": "flarestarter",
+  "repo": "FlareStarter/flarestarter",
+  "url": "https://github.com/FlareStarter/flarestarter",
+  "stars": 476,
+  "stack": "TypeScript",
+  "license": "Apache-2.0",
+  "category": "saas starter",
+  "use_case": "منصة اشتراكات",
+  "description": "A full-stack, edge-native SaaS starter built with TanStack Start + Cloudflare Workers  | 基于 TanStack Start + Cloudflare Workers 构建的全栈、边缘原生 SaaS 起步模板 ",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "بوابة الدفع المحلي",
+   "خطط الأسعار"
+  ]
+ },
+ {
+  "name": "saasyland.com",
+  "repo": "saasyland/saasyland.com",
+  "url": "https://github.com/saasyland/saasyland.com",
+  "stars": 453,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "saas starter",
+  "use_case": "منصة اشتراكات",
+  "description": "Open-source TanStack Start SaaS starter kit: Better Auth, Drizzle + Cloudflare D1, Polar billing and licences, Resend email, an admin console, 9 languages and 100% test coverage. The website code of saasyland.com.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "بوابة الدفع المحلي",
+   "خطط الأسعار"
+  ]
+ },
+ {
+  "name": "shipwords",
+  "repo": "shipwords-dev/shipwords",
+  "url": "https://github.com/shipwords-dev/shipwords",
+  "stars": 395,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "saas starter",
+  "use_case": "منصة اشتراكات",
+  "description": "Ship a money-making AI site for every new keyword. Cloudflare-native starter with auth, credits, payments and AI generation. | 新词站群框架：一个新词一个站，一个下午上线。起量的继续迭代，没起来的放着不管。不变的共享，变的独立。",
   "department": "engineering",
   "customization": [
    "الهوية",

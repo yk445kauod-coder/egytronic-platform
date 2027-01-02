@@ -1,6 +1,8 @@
 import { json, fail, now, id, safeJson, str, int } from '../http';
 import { all, first, run, audit } from '../db';
 import type { Ctx } from './system';
+import { createTask } from './work';
+import { startSession } from './system';
 
 export async function listTemplates({ env, url }: Ctx) {
   const category = url.searchParams.get('category');
@@ -198,4 +200,53 @@ export async function publishMenu({ request, env }: Ctx) {
   }
   await audit(env, { action: 'menu.published', resource_type: 'tenant', resource_id: tenant.id, detail: { added, updated, skipped } });
   return json({ ok: true, added, updated, skipped, shop: `/shop/${slug}` });
+}
+
+/** Turning a catalog row into work is the whole point of keeping the catalog:
+ *  one press opens a task for the department that owns that kind of product,
+ *  carrying the customisation steps as its brief. */
+export async function useTemplate({ env, request, params }: Ctx) {
+  const tpl = await first<any>(env, `SELECT * FROM os_templates WHERE id=?`, String(params.id || ''));
+  if (!tpl) return fail('القالب مش موجود', 404, 'not_found');
+  if (tpl.license_class !== 'permissive') return fail('ترخيص القالب مش مسموح للبيع', 422, 'license');
+  const body = await request.json().catch(() => ({}) as any) as any;
+  const client = String(body.client || '').trim().slice(0, 120);
+  const steps: string[] = safeJson(tpl.customization, []);
+  // Not every shelf has a named agent; the chief of staff takes what is left
+  // rather than the work landing with nobody.
+  const agent =
+    (await first<any>(env, `SELECT id, name_ar FROM os_agents WHERE department=? AND status='active' ORDER BY name_ar LIMIT 1`, tpl.department)) ||
+    (await first<any>(env, `SELECT id, name_ar FROM os_agents WHERE slug='chief-of-staff' LIMIT 1`));
+  const created = await createTask(
+    env,
+    {
+      title: `تخصيص ${tpl.name}${client ? ` لـ ${client}` : ''}`,
+      detail: [
+        `القالب: ${tpl.name} — ${tpl.url}`,
+        `الترخيص: ${tpl.license} (مسموح) · ${tpl.stack || '—'} · ${tpl.stars} نجمة`,
+        `الاستخدام: ${tpl.use_case || tpl.category}`,
+        client ? `العميل: ${client}` : '',
+        '',
+        'خطوات التخصيص:',
+        ...steps.map((s, i) => `${i + 1}. ${s}`),
+        '',
+        'التسليم: نسخة منشورة باسم العميل + هويته، ومستودع نظيف بدون ملفات القالب الزايدة.',
+      ].filter(Boolean).join('\n'),
+      department: tpl.department,
+      agent_id: agent?.id || null,
+      priority: 2,
+      source: 'catalog',
+    },
+    { start: false },
+  );
+  // A dispatch that cannot leave the building must not hide the task: the work
+  // is created either way and the owner sees it on the board.
+  let started: any = {};
+  try {
+    started = await startSession(env, agent?.id || null, created.task.id, 'catalog');
+  } catch (e) {
+    started = { dispatch_error: e instanceof Error ? e.message : String(e) };
+  }
+  await audit(env, { action: 'template.use', resource_type: 'template', resource_id: tpl.id, detail: { task_id: created.task?.id, client, agent: agent?.name_ar } });
+  return json({ ok: true, task: created.task, agent: agent?.name_ar || null, ...started }, 201);
 }

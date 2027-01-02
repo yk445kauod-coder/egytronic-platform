@@ -16,6 +16,7 @@ export default function Catalog(_props: { ctx?: any }) {
   const [license, setLicense] = useState("all");
   const [q, setQ] = useState("");
   const [openSteps, setOpenSteps] = useState<string | null>(null);
+  const [using, setUsing] = useState<string | null>(null);
 
   useEffect(() => {
     api.templates().then((r) => { setTemplates(r.templates); setCategories(r.categories || []); }).catch((e) => { push(e.message, true); setTemplates([]); });
@@ -100,6 +101,29 @@ export default function Catalog(_props: { ctx?: any }) {
                     </ol>
                   )}
                   <div className="mono tiny dim" style={{ marginTop: "auto" }}>{t("agent")}: {x.department}</div>
+                  <button
+                    className="btn sm"
+                    disabled={x.license_class !== "permissive" || using === x.id}
+                    onClick={async () => {
+                      setUsing(x.id);
+                      try {
+                        const r = await api.useTemplate(x.id, {});
+                        push(locale === "ar" ? `اتفتح تاسك لـ ${r.agent || x.department} — ${r.task?.title || ""}` : `Task opened for ${r.agent || x.department}`);
+                        setProducts(null);
+                        api.products().then((p) => setProducts(p.products)).catch(() => setProducts([]));
+                      } catch (e: any) {
+                        push(e.message, true);
+                      } finally {
+                        setUsing(null);
+                      }
+                    }}
+                  >
+                    {x.license_class !== "permissive"
+                      ? (locale === "ar" ? "مش للبيع" : "not sellable")
+                      : using === x.id
+                        ? (locale === "ar" ? "بيفتح تاسك…" : "opening…")
+                        : (locale === "ar" ? "استخدمه في مشروع" : "use in a project")}
+                  </button>
                 </div>
               ))}
             </div>

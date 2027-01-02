@@ -93,6 +93,7 @@ export const api = {
     return get(`templates${qs ? `?${qs}` : ""}`);
   },
   products: (q = "") => get(`products${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  useTemplate: (id: string, body: { client?: string } = {}) => post(`templates/${encodeURIComponent(id)}/use`, body),
   publishMenu: (slug: string, items: unknown[], category?: string) =>
     post("menu/publish", { slug, items, category }),
 
