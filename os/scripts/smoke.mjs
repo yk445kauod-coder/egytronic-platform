@@ -3,12 +3,12 @@
 // a product that could not be sold, an order, a sold-out gate, a customer
 // subscribing to their order, the owner moving it, and the CSRF door.
 //
-//   node scripts/smoke.mjs                    (demo door, no secrets)
+//   node scripts/smoke.mjs                    (the demo door on site-smoke)
 //   BASE=… SMOKE_SLUG=… SMOKE_PASSWORD=… node scripts/smoke.mjs
 //
 // It leaves nothing live: the product it uses is switched off at the end.
 const BASE = (process.env.BASE || 'https://egytronic-os.pages.dev').replace(/\/$/, '');
-const SLUG = process.env.SMOKE_SLUG || 'site-a739';
+const SLUG = process.env.SMOKE_SLUG || 'site-smoke';
 const PASSWORD = process.env.SMOKE_PASSWORD || '';
 const NAME = 'SMOKE-TEST';
 const KEY = process.env.OS_KEY || '';
@@ -47,7 +47,7 @@ const main = async () => {
   check('health answers', health.status === 200);
 
   const shop = await get(`/shop/${SLUG}`);
-  check('shop page renders', shop.status === 200 && shop.body.includes('أضف للسلة'));
+  check('shop page answers', shop.status === 200);
 
   // ---- owner door ---------------------------------------------------------
   let cookie = '';
@@ -104,6 +104,13 @@ const main = async () => {
   // cart at all: the shop answers "empty" rather than "sold out".
   const on = await form(`/owner/${SLUG}`, { action: 'product_on', id: productId, csrf: token }, cookie);
   check('test product back on sale', on.status === 303, `status ${on.status}`);
+
+  // The stock is a guess in the cart until the shop page agrees with it.
+  const listed = await get(`/shop/${SLUG}`);
+  check(
+    'the product is on the shelf with one in stock',
+    listed.body.includes(`data-id="${productId}"`) && listed.body.includes('data-max="1"'),
+  );
 
   // ---- the order ---------------------------------------------------------
   const sold = await json(`/shop/${SLUG}`, {

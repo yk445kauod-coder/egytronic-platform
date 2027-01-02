@@ -207,6 +207,8 @@ export const onRequest = async (context: any): Promise<Response> => {
       env,
       String(q.settings?.telegram_chat || ''),
       orderMessage({ code, customer, phone, address: `${address}${city ? ' — ' + city : ''}`, total_cents: q.total, note }, q.lines.map((l) => ({ name: l.name, qty: l.qty, unit: l.unit })), tenant.name),
+      // the shop's own bot, so a shop works before Cloudflare is touched
+      String((q.settings as any)?.telegram_token || ''),
     );
     const pushed = await pushTenant(env, tenant.id, {
       title: `أوردر جديد ${code}`,

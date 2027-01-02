@@ -83,6 +83,13 @@ export function count(rows: { n?: number }[]): number {
 // model key ever has to live in the repository.
 export async function sessionByRunToken(env: Env, runToken: string): Promise<{ id: string } | null> {
   if (!runToken || runToken.length < 20) return null;
-  const row = await first<{ id: string }>(env, 'SELECT id FROM os_sessions WHERE run_token = ?', runToken);
+  // The token travels in a dispatch payload and lands in workflow logs, so it
+  // is not a permanent key: a week is longer than any run and short enough that
+  // an old log is worthless.
+  const row = await first<{ id: string }>(
+    env,
+    `SELECT id FROM os_sessions WHERE run_token = ? AND created_at > datetime('now','-7 days')`,
+    runToken,
+  );
   return row || null;
 }

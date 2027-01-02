@@ -4,10 +4,12 @@ export type NotifyResult = { ok: boolean; skipped?: boolean; detail?: string };
 
 // A shop must never lose an order because a messenger was down: every failure
 // here is returned, never thrown, and the order is already in the database.
-export async function telegram(env: Env, chat: string, text: string): Promise<NotifyResult> {
-  const token = String((env as any).TELEGRAM_BOT_TOKEN || '');
+export async function telegram(env: Env, chat: string, text: string, botToken = ''): Promise<NotifyResult> {
+  // The secret from the environment wins; the token the owner pasted into their
+  // own settings is the fallback, so a shop works before Cloudflare is touched.
+  const token = String((env as any).TELEGRAM_BOT_TOKEN || botToken || '');
   const target = String(chat || (env as any).TELEGRAM_CHAT_ID || '').trim();
-  if (!token) return { ok: false, skipped: true, detail: 'TELEGRAM_BOT_TOKEN مش متظبط' };
+  if (!token) return { ok: false, skipped: true, detail: 'محتاج توكن البوت (من BotFather) في إعدادات المتجر' };
   if (!target) return { ok: false, skipped: true, detail: 'مفيش chat id' };
   try {
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {

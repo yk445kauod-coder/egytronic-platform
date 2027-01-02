@@ -215,9 +215,10 @@ export const onRequest = async (context: any): Promise<Response> => {
     try {
       return await handler({ request, env, params, url, runSession });
     } catch (e) {
-      const status = e instanceof HttpError ? e.status : 500;
-      const message = e instanceof Error ? e.message : String(e);
-      return json({ error: message, code: status === 500 ? 'internal' : 'error' }, status);
+      if (e instanceof HttpError) return json({ error: e.message, code: 'error' }, e.status);
+      // A D1 error quotes the statement and the column; the caller gets a code.
+      console.error(`api ${request.method} /${path}`, e instanceof Error ? e.stack : e);
+      return json({ error: 'internal error', code: 'internal' }, 500);
     }
   }
 

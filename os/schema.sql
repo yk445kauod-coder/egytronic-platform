@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS os_sessions (
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_os_sessions_status ON os_sessions(status);
+CREATE INDEX IF NOT EXISTS idx_os_sessions_token ON os_sessions(run_token);
 
 CREATE TABLE IF NOT EXISTS os_messages (
   id              TEXT PRIMARY KEY,

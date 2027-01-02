@@ -176,9 +176,11 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
   <label class="muted">مجاني فوق <input name="free_over" value="${(shopSet.free_over_cents / 100).toFixed(2)}" inputmode="decimal" style="max-width:95px"></label>
   <label class="muted">المدينة <input name="city" value="${esc(shopSet.city || '')}" style="max-width:120px"></label>
   <label class="muted">إشعارات تليجرام (chat id) <input name="telegram_chat" value="${esc(shopSet.telegram_chat || '')}" placeholder="123456789" style="max-width:140px"></label>
+  <label class="muted">توكن البوت <input name="telegram_token" type="password" autocomplete="off"
+    placeholder="${(shopSet as any).telegram_token ? 'متظبط — اكتب واحد جديد عشان تبدله' : '123456:ABC من BotFather'}" style="max-width:220px"></label>
   <button class="light">حفظ</button></form>
 <form method="post" class="row"><input type="hidden" name="action" value="telegram_test">
-  <span class="muted">الأوردرات تيجي على تليجرام لو الـ bot token متظبط في Cloudflare.</span>
+  <span class="muted">${(shopSet as any).telegram_token ? 'البوت متظبط على المتجر ده.' : 'ابعت رسالة لـ @BotFather على تليجرام، خد التوكن، وحطه فوق — مش محتاج Cloudflare.'}</span>
   <button class="ghost">جرّب الإشعار</button></form>
 
 <h2>إشعارات الموبايل</h2>
@@ -357,18 +359,31 @@ export const onRequest = async (context: any): Promise<Response> => {
       const freeOver = cents(form.get('free_over'));
       const city = String(form.get('city') || '').trim().slice(0, 60) || 'القاهرة';
       const chat = String(form.get('telegram_chat') || '').replace(/[^\d-]/g, '').slice(0, 32);
-      const found = await first<any>(env, `SELECT tenant_id FROM sh_settings WHERE tenant_id=?`, t);
+      // An empty field means "leave it alone": the token is never rendered back
+      // into the page, so the form cannot resubmit what it never had.
+      const typed = String(form.get('telegram_token') || '').trim().slice(0, 120);
+      const token = /^\d{6,}:[A-Za-z0-9_-]{20,}$/.test(typed) ? typed : '';
+      const found = await first<any>(env, `SELECT tenant_id, telegram_token FROM sh_settings WHERE tenant_id=?`, t);
       if (found) {
-        await run(env, `UPDATE sh_settings SET shipping_cents=?, free_over_cents=?, city=?, telegram_chat=?, updated_at=datetime('now') WHERE tenant_id=?`, shipping, freeOver, city, chat, t);
+        await run(
+          env,
+          `UPDATE sh_settings SET shipping_cents=?, free_over_cents=?, city=?, telegram_chat=?, telegram_token=?, updated_at=datetime('now') WHERE tenant_id=?`,
+          shipping, freeOver, city, chat, token || String(found.telegram_token || ''), t,
+        );
       } else {
-        await run(env, `INSERT INTO sh_settings (tenant_id, shipping_cents, free_over_cents, city, telegram_chat) VALUES (?,?,?,?,?)`, t, shipping, freeOver, city, chat);
+        await run(env, `INSERT INTO sh_settings (tenant_id, shipping_cents, free_over_cents, city, telegram_chat, telegram_token) VALUES (?,?,?,?,?,?)`, t, shipping, freeOver, city, chat, token);
       }
       return back('اتحفظت إعدادات المتجر');
     }
     if (action === 'telegram_test') {
-      const set = await first<any>(env, `SELECT telegram_chat FROM sh_settings WHERE tenant_id=?`, t);
+      const set = await first<any>(env, `SELECT telegram_chat, telegram_token FROM sh_settings WHERE tenant_id=?`, t);
       const shop = await first<any>(env, `SELECT name FROM bk_tenants WHERE id=?`, t);
-      const r = await telegram(env, String(set?.telegram_chat || ''), `تجربة من ${shop?.name || 'المتجر'}: الإشعارات شغالة ✅`);
+      const r = await telegram(
+        env,
+        String(set?.telegram_chat || ''),
+        `تجربة من ${shop?.name || 'المتجر'}: الإشعارات شغالة ✅`,
+        String(set?.telegram_token || ''),
+      );
       return back(r.ok ? 'الإشعار وصل تليجرام' : `الإشعار ماوصلش: ${r.detail || 'سبب غير معروف'}`);
     }
     if (action === 'product_off') {

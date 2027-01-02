@@ -83,22 +83,54 @@ async function listFiles(env: Env, s: any) {
   return { files: rows, count: rows.length };
 }
 
-const PRIVATE = /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[::1\]|.*\.local)$/i;
+const PRIVATE_HOST = [
+  /^localhost$/i, /\.local$/i, /\.internal$/i, /\.home\.arpa$/i,
+  /^127\./, /^10\./, /^192\.168\./, /^169\.254\./, /^172\.(1[6-9]|2\d|3[01])\./,
+  /^\[?::1\]?$/, /^\[?f[cd][0-9a-f]{2}:/i, /^\[?fe80:/i, /^\[?::ffff:/i,
+];
+
+// 2130706433, 0x7f000001 and 017700000001 are all 127.0.0.1 to the resolver.
+function privateHost(hostname: string): boolean {
+  return PRIVATE_HOST.some((re) => re.test(hostname)) || /^(0x[0-9a-f]+|\d+)$/i.test(hostname);
+}
 
 async function httpGet(_env: Env, _s: any, args: any) {
   let target: URL;
   try { target = new URL(String(args.url || '')); } catch { throw new HttpError('invalid url', 422); }
-  if (target.protocol !== 'https:') throw new HttpError('https only', 422);
-  if (PRIVATE.test(target.hostname)) throw new HttpError('host not allowed', 403);
-  const res = await fetch(target.toString(), { headers: { 'user-agent': 'egytronic-agent' }, redirect: 'follow', signal: AbortSignal.timeout(12000) });
-  if (PRIVATE.test(new URL(res.url).hostname)) throw new HttpError('redirect not allowed', 403);
-  const text = (await res.text()).slice(0, 200_000);
-  return { status: res.status, url: res.url, content: text };
+
+  // Following redirects inside fetch means the hop is taken before it can be
+  // checked, so each hop is checked first and followed by hand.
+  for (let hop = 0; hop <= 3; hop++) {
+    if (target.protocol !== 'https:') throw new HttpError('https only', 422);
+    if (target.username || target.password) throw new HttpError('credentials in url', 422);
+    if (privateHost(target.hostname)) throw new HttpError('host not allowed', 403);
+
+    const res = await fetch(target.toString(), {
+      headers: { 'user-agent': 'egytronic-agent' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(12000),
+    });
+    const location = res.headers.get('location');
+    if ([301, 302, 303, 307, 308].includes(res.status) && location) {
+      target = new URL(location, target);
+      continue;
+    }
+    const text = (await res.text()).slice(0, 200_000);
+    return { status: res.status, url: target.toString(), content: text };
+  }
+  throw new HttpError('too many redirects', 422);
 }
+
+// An agent reads pages from the open web, so its prompt can be steered by a
+// stranger. It may look at the work, never at the keys: these tables hold
+// password hashes, API tokens and the VAPID private key.
+const OFF_LIMITS =
+  /\b(app_secrets|integration_keys|os_settings|cl_owners?|cl_login_fails|push_subs|settings|member_sessions|members|oauth_clients|oauth_codes|oauth_tokens|webhooks|webhook_deliveries|sqlite_master|sqlite_schema|sqlite_temp_master)\b/i;
 
 function assertReadOnly(sql: string) {
   if (!/^\s*(select|with|pragma|explain)\b/i.test(sql)) throw new HttpError('read-only sql only', 422);
   if (/;\s*\S/.test(sql.replace(/;\s*$/, ''))) throw new HttpError('single statement only', 422);
+  if (OFF_LIMITS.test(sql)) throw new HttpError('that table is not available to agents', 403);
 }
 
 async function sqlQuery(env: Env, _s: any, args: any) {

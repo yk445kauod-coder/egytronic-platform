@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS sh_settings (
   free_over_cents INTEGER NOT NULL DEFAULT 100000,
   city TEXT NOT NULL DEFAULT 'القاهرة',
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-, telegram_chat TEXT NOT NULL DEFAULT '');
+, telegram_chat TEXT NOT NULL DEFAULT '', telegram_token TEXT NOT NULL DEFAULT '');
 
 CREATE TABLE IF NOT EXISTS sh_variants (
   id TEXT PRIMARY KEY,
