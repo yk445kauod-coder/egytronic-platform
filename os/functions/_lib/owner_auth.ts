@@ -88,21 +88,37 @@ export function csrfOk(session: OwnerSession, token: string): boolean {
 
 export async function readSession(request: Request, env: Env, slug: string): Promise<OwnerSession | null> {
   const raw = request.headers.get('cookie') || '';
-  const match = raw.match(new RegExp(`(?:^|;\\s*)own_${slug.replace(/[^a-z0-9-]/gi, '')}=([^;]+)`));
-  if (!match) return null;
-  const [body, sig] = decodeURIComponent(match[1]).split('.');
-  if (!body || !sig) return null;
-  if (!sameString(await hmac(body, env), sig)) return null;
-  try {
-    const parsed = JSON.parse(unb64url(body)) as OwnerSession;
-    if (parsed.slug !== slug) return null;
-    // Sessions minted before this check carry no exp; they are refused rather
-    // than trusted forever.
-    if (!parsed.exp || Number(parsed.exp) < Date.now()) return null;
-    return parsed;
-  } catch {
-    return null;
+  const name = `own_${slug.replace(/[^a-z0-9-]/gi, '')}`;
+  // A browser keeps one cookie per (name, path). While the path was
+  // /owner/<slug> and the push endpoints asked the same name on /, two copies
+  // travelled together and this took whichever came first — usually the stale
+  // one. Every candidate now gets a chance, and the last valid one wins, which
+  // matches the order browsers send (most specific path first).
+  const values = [...raw.matchAll(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`, 'g'))].map((m) => m[1]);
+  let fallback: OwnerSession | null = null;
+  for (const value of values.reverse()) {
+    const [body, sig] = decodeURIComponent(value).split('.');
+    if (!body || !sig) continue;
+    if (!sameString(await hmac(body, env), sig)) continue;
+    try {
+      const parsed = JSON.parse(unb64url(body)) as OwnerSession;
+      if (parsed.slug !== slug) continue;
+      // Sessions minted before this check carry no exp; they are refused rather
+      // than trusted forever.
+      if (!parsed.exp || Number(parsed.exp) < Date.now()) continue;
+      fallback = parsed;
+      break;
+    } catch {
+      continue;
+    }
   }
+  return fallback;
+}
+
+/** Expires the cookie shape that was scoped to /owner/<slug>. Two live copies of
+ *  one name are how a page ends up showing one token while /api sends another. */
+export function clearLegacyCookie(slug: string): string {
+  return `own_${slug.replace(/[^a-z0-9-]/gi, '')}=; Path=/owner/${slug}; HttpOnly; SameSite=Lax; Max-Age=0; Secure`;
 }
 
 export function cookie(slug: string, value: string, maxAge = 60 * 60 * 12): string {

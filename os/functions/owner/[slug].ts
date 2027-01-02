@@ -1,7 +1,7 @@
 import { all, first, run } from '../_lib/db';
 import { put as storagePut } from '../_lib/storage';
 import { id, type Env } from '../_lib/http';
-import { checkOwner, cookie, csrfOk, makeSession, readSession, withFreshCsrf } from '../_lib/owner_auth';
+import { checkOwner, clearLegacyCookie, cookie, csrfOk, makeSession, readSession, withFreshCsrf } from '../_lib/owner_auth';
 import { pushRef } from '../_lib/push';
 
 const esc = (v: unknown) =>
@@ -198,6 +198,16 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
     for (var i = 0; i < b.length; i++) o[i] = b.charCodeAt(i);
     return o;
   };
+  // Two cookies of one name (the old /owner/<slug> copy plus the new one) made
+  // the page print a token the /api call never carried. One silent reload
+  // settles the pair; the flag stops it looping if it is something else.
+  var heal = function(){
+    msg('الصفحة قديمة — بنحدثها لك');
+    if (!sessionStorage.getItem('csrfHeal')) {
+      sessionStorage.setItem('csrfHeal', '1');
+      setTimeout(function(){ location.reload(); }, 900);
+    }
+  };
   var post = function(path, body){
     return fetch(path, {
       method: 'POST',
@@ -231,7 +241,10 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
         (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(VAPID) }));
       var r = await post('/api/push/subscribe', { slug: SLUG, subscription: sub.toJSON() });
       var d = await r.json().catch(function(){ return {}; });
-      msg(r.ok ? 'اتفعّلت ✓ — دوس «ابعت إشعار تجريبي»' : 'مشكلة: ' + (d.error || r.status));
+      if (r.status === 403) return heal();
+      if (!r.ok) return msg('مشكلة: ' + (d.error || r.status));
+      sessionStorage.removeItem('csrfHeal');
+      msg('اتفعّلت ✓ — دوس «ابعت إشعار تجريبي»');
     } catch (e) {
       var said = String((e && e.message) || e);
       msg(/active Service Worker|ServiceWorker/i.test(said)
@@ -243,7 +256,9 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
     try {
       var r = await post('/api/push/test', { slug: SLUG });
       var d = await r.json().catch(function(){ return {}; });
+      if (r.status === 403) return heal();
       if (!r.ok) return msg(d.error || ('مشكلة: ' + r.status));
+      sessionStorage.removeItem('csrfHeal');
       if (d.sent) return msg('اتبعث لـ ' + d.sent + ' جهاز — استنى ثانيتين');
       msg(d.configured
         ? 'مفيش جهاز مشترك — دوس «فعّل على الجهاز ده» الأول'
@@ -517,7 +532,18 @@ export const onRequest = async (context: any): Promise<Response> => {
   // back() answers with ?m=…, and until now nothing read it: every save and every
   // order click finished silently, so the owner could not tell what happened.
   const page = await dashboard(env, session, slug, String(q.get('m') || '').slice(0, 200));
-  return renewed ? new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8', 'set-cookie': renewed } }) : html(page);
+  // Every dashboard load answers with the session cookie it rendered, and
+  // retires the /owner/<slug> copy if one is still lying around. Without this a
+  // phone can hold two cookies of the same name: the page prints one token and
+  // the /api call carries the other, which reads as «توكن الصفحة غلط».
+  return new Response(page, {
+    headers: [
+      ['content-type', 'text/html; charset=utf-8'],
+      ['cache-control', 'no-store'],
+      ['set-cookie', renewed || cookie(slug, await makeSession(session, env))],
+      ['set-cookie', clearLegacyCookie(slug)],
+    ],
+  });
 };
 
 /** The paper the driver carries: one order, big enough to read at a door, and
