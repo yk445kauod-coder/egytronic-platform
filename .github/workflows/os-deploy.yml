@@ -50,10 +50,15 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           npx -y wrangler@3 d1 execute egytronic-contact --remote --file=schema.sql
+          npx -y wrangler@3 d1 execute egytronic-contact --remote --file=schema_shop.sql
           python3 scripts/seed.py
           npx -y wrangler@3 d1 execute egytronic-contact --remote --file=seed.sql
           if [ -n "$GITHUB_TOKEN" ]; then GITHUB_TOKEN="$GITHUB_TOKEN" python3 scripts/build_catalog.py; fi
           if [ -f catalog.sql ]; then npx -y wrangler@3 d1 execute egytronic-contact --remote --file=catalog.sql; fi
+
+      - name: Check every function bundles
+        working-directory: os
+        run: bash scripts/check-functions.sh
 
       - name: Deploy to Pages
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}

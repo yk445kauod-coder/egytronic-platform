@@ -200,6 +200,7 @@ export async function tick({ env }: Ctx) {
     drained.push({ task: task.id, ...started });
   }
 
+  await housekeeping(env, at).catch(() => null);
   const digest = await maybeDigest(env, at).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
 
   return json({ ok: true, at: at.toISOString(), fired, drained, digest });
@@ -313,6 +314,18 @@ export async function loop({ env }: Ctx) {
     dispatch_ready: Boolean(env.GITHUB_REPO && env.GITHUB_TOKEN),
     last_session: last || null,
   });
+}
+
+
+/** Tables that only grow because they measure time: keep two days of shop
+ *  traffic and one day of failed logins, once a day, not on every tick. */
+async function housekeeping(env: Env, at: Date) {
+  const day = at.toISOString().slice(0, 10);
+  const last = await first<any>(env, `SELECT value FROM os_settings WHERE key='housekeep'`);
+  if (last?.value === day) return;
+  await run(env, `DELETE FROM sh_hits WHERE ts < datetime('now','-2 days')`);
+  await run(env, `DELETE FROM cl_login_fails WHERE ts < datetime('now','-1 day')`);
+  await run(env, `INSERT OR REPLACE INTO os_settings (key, value, updated_at) VALUES ('housekeep', ?, datetime('now'))`, day);
 }
 
 /** The morning message on demand: same builder the tick uses, no clock. */

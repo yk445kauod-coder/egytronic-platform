@@ -40,11 +40,43 @@ async function hmac(value: string, env: Env): Promise<string> {
   return toHex(await crypto.subtle.sign('HMAC', key, enc.encode(value)));
 }
 
-export type OwnerSession = { tenant_id: string; slug: string; login: string; name: string };
+export type OwnerSession = {
+  tenant_id: string;
+  slug: string;
+  login: string;
+  name: string;
+  /** Random per session, echoed by every form: a page on another origin has no
+   *  way to read it, so it cannot post as the owner. */
+  csrf?: string;
+  /** The browser honours Max-Age, a stolen cookie does not: the session expires. */
+  exp?: number;
+};
+
+const SESSION_MS = 12 * 60 * 60 * 1000;
+
+function randomHex(bytes: number): string {
+  return [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function sameString(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 
 export async function makeSession(session: OwnerSession, env: Env): Promise<string> {
-  const body = b64url(JSON.stringify(session));
+  const payload: OwnerSession = {
+    ...session,
+    csrf: session.csrf || randomHex(16),
+    exp: session.exp || Date.now() + SESSION_MS,
+  };
+  const body = b64url(JSON.stringify(payload));
   return `${body}.${await hmac(body, env)}`;
+}
+
+export function csrfOk(session: OwnerSession, token: string): boolean {
+  return Boolean(session.csrf) && sameString(token, String(session.csrf));
 }
 
 export async function readSession(request: Request, env: Env, slug: string): Promise<OwnerSession | null> {
@@ -53,10 +85,14 @@ export async function readSession(request: Request, env: Env, slug: string): Pro
   if (!match) return null;
   const [body, sig] = decodeURIComponent(match[1]).split('.');
   if (!body || !sig) return null;
-  if ((await hmac(body, env)) !== sig) return null;
+  if (!sameString(await hmac(body, env), sig)) return null;
   try {
     const parsed = JSON.parse(unb64url(body)) as OwnerSession;
-    return parsed.slug === slug ? parsed : null;
+    if (parsed.slug !== slug) return null;
+    // Sessions minted before this check carry no exp; they are refused rather
+    // than trusted forever.
+    if (!parsed.exp || Number(parsed.exp) < Date.now()) return null;
+    return parsed;
   } catch {
     return null;
   }

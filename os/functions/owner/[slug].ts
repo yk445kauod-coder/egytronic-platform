@@ -1,7 +1,7 @@
 import { all, first, run } from '../_lib/db';
 import { put as storagePut } from '../_lib/storage';
 import { id, type Env } from '../_lib/http';
-import { checkOwner, cookie, makeSession, readSession } from '../_lib/owner_auth';
+import { checkOwner, cookie, csrfOk, makeSession, readSession } from '../_lib/owner_auth';
 import { telegram } from '../_lib/notify';
 import { pushRef } from '../_lib/push';
 
@@ -31,6 +31,15 @@ button.light{background:#fff;color:#171512}button.ghost{background:transparent;b
 .tag.pending{background:#fff3e0;color:#a35a00}.tag.confirmed,.tag.paid{background:#e8f5ec;color:#1f6b38}.tag.cancelled{background:#fdecec;color:#a32626}
 .login{width:min(360px,92vw);margin:12vh auto;display:grid;gap:10px}.err{color:#a32626;font-size:13px}
 </style></head><body><div class="wrap">${body}</div></body></html>`;
+
+/** Every owner form carries the session's token. The handler refuses a POST
+ *  without it, so another origin cannot make the owner act. */
+const withCsrf = (page: string, token = '') =>
+  token
+    ? page.replace(/<form\b[^>]*>/g, (tag) =>
+        tag.includes('method="post"') ? `${tag}<input type="hidden" name="csrf" value="${token}">` : tag,
+      )
+    : page;
 
 const loginPage = (name: string, err = '', slug = '', demo = false) => shell(`دخول ${name}`, `
 <div class="login"><h1>${esc(name)}</h1>
@@ -113,7 +122,7 @@ async function dashboard(env: Env, s: any, slug: string, note = '') {
     ].join('')}</td></tr>`;
   }).join('');
 
-  return shell(s.name, `
+  return shell(s.name, withCsrf(`
 <header><h1>${esc(s.name)}</h1><div class="row">
   <a class="muted" href="/book/${esc(slug)}" target="_blank">الحجز ↗</a>
   <a class="muted" href="/shop/${esc(slug)}" target="_blank">المتجر ↗</a>
@@ -231,7 +240,7 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
   <button class="light">إضافة كوبون</button></form>
 
 <h2>طلبات المتجر</h2>
-<table><tr><th>الكود</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th></th></tr>${oRows || '<tr><td colspan="5" class="muted">مفيش طلبات.</td></tr>'}</table>`);
+<table><tr><th>الكود</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th></th></tr>${oRows || '<tr><td colspan="5" class="muted">مفيش طلبات.</td></tr>'}</table>`, s.csrf));
 }
 
 export const onRequest = async (context: any): Promise<Response> => {
@@ -268,6 +277,9 @@ export const onRequest = async (context: any): Promise<Response> => {
     }
     const session = await readSession(context.request, env, slug);
     if (!session) return html(loginPage(tenant.name, 'الجلسة انتهت، ادخل تاني.', slug, Number((tenant as any).demo) === 1), 401);
+    if (!csrfOk(session, String(form.get('csrf') || ''))) {
+      return html(await dashboard(env, session, slug, 'الصفحة قديمة — أعد تحميلها وجرّب تاني'), 403);
+    }
     if (action === 'logout') {
       return new Response(null, { status: 303, headers: { location: `/owner/${slug}`, 'set-cookie': cookie(slug, '', 0) } });
     }
