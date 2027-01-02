@@ -33,3 +33,10 @@ jobs:
 
       - name: End-to-end smoke
         run: node os/scripts/smoke.mjs
+
+      # The gate checks need the workspace key. It is optional: without the
+      # secret the script says so and skips, so a fork cannot fail here.
+      - name: Workspace API smoke
+        env:
+          OS_KEY: ${{ secrets.OS_KEY }}
+        run: node os/scripts/smoke-core.mjs

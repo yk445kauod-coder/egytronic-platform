@@ -85,6 +85,15 @@ function Login({ onDone }: { onDone: () => void }) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Public, and the only thing this screen needs from the API: how big the
+  // company actually is.
+  const [counts, setCounts] = useState<{ agents: number; templates: number } | null>(null);
+  useEffect(() => {
+    fetch("/api/health")
+      .then((r) => r.json())
+      .then((d) => d?.counts && setCounts(d.counts))
+      .catch(() => {});
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,8 +144,8 @@ function Login({ onDone }: { onDone: () => void }) {
         <div className="login-foot">
           <div className="row">intake → triage → outcome → tasks → sessions → verify → approve → audit</div>
           <div className="chips">
-            <span className="chip">17 agents</span>
-            <span className="chip">77 templates</span>
+            <span className="chip">{counts ? `${counts.agents} ${locale === "ar" ? "وكيل" : "agents"}` : "agents"}</span>
+            <span className="chip">{counts ? `${counts.templates} ${locale === "ar" ? "قالب" : "templates"}` : "templates"}</span>
             <span className="chip">D1 · Cloudflare</span>
           </div>
         </div>

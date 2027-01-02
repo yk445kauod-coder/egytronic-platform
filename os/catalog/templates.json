@@ -1,0 +1,833 @@
+[
+ {
+  "name": "vue-element-admin",
+  "repo": "PanJiaChen/vue-element-admin",
+  "url": "https://github.com/PanJiaChen/vue-element-admin",
+  "stars": 90006,
+  "stack": "Vue",
+  "license": "MIT",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": ":tada: A magical vue admin                                                                https://panjiachen.github.io/vue-element-admin",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
+  "name": "AdminLTE",
+  "repo": "ColorlibHQ/AdminLTE",
+  "url": "https://github.com/ColorlibHQ/AdminLTE",
+  "stars": 45726,
+  "stack": "Astro",
+  "license": "MIT",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": "AdminLTE - Free admin dashboard template based on Bootstrap 5",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
+  "name": "tabler",
+  "repo": "tabler/tabler",
+  "url": "https://github.com/tabler/tabler",
+  "stars": 42354,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": "Free and open source admin dashboard UI kit built on Bootstrap: 100+ pages, 7000+ icons, dark mode, RTL.",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
+  "name": "ant-design-pro",
+  "repo": "ant-design/ant-design-pro",
+  "url": "https://github.com/ant-design/ant-design-pro",
+  "stars": 39061,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": "👨🏻‍💻👩🏻‍💻 Use Ant Design like a Pro!",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
+  "name": "refine",
+  "repo": "refinedev/refine",
+  "url": "https://github.com/refinedev/refine",
+  "stars": 36188,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": "A React Framework for building  internal tools, admin panels, dashboards & B2B apps with unmatched flexibility.",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
+  "name": "react-admin",
+  "repo": "marmelab/react-admin",
+  "url": "https://github.com/marmelab/react-admin",
+  "stars": 27040,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": "A frontend Framework for single-page applications on top of REST/GraphQL APIs, using TypeScript, React and Material Design",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
+  "name": "ngx-admin",
+  "repo": "akveo/ngx-admin",
+  "url": "https://github.com/akveo/ngx-admin",
+  "stars": 25648,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": "Customizable admin dashboard template based on Angular 10+",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
+  "name": "shadcn-admin",
+  "repo": "satnaing/shadcn-admin",
+  "url": "https://github.com/satnaing/shadcn-admin",
+  "stars": 17560,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": "Admin Dashboard UI built with Shadcn and Vite.",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
+  "name": "coreui-free-bootstrap-admin-template",
+  "repo": "coreui/coreui-free-bootstrap-admin-template",
+  "url": "https://github.com/coreui/coreui-free-bootstrap-admin-template",
+  "stars": 12281,
+  "stack": "HTML",
+  "license": "MIT",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": "Free Bootstrap Admin & Dashboard Template Built for AI-Assisted Development",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
+  "name": "vuestic-admin",
+  "repo": "epicmaxco/vuestic-admin",
+  "url": "https://github.com/epicmaxco/vuestic-admin",
+  "stars": 10954,
+  "stack": "Vue",
+  "license": "MIT",
+  "category": "admin dashboard",
+  "use_case": "لوحة تحكم إدارية",
+  "description": "Vuestic Admin is an open-source, ready-to-use admin template suite designed for rapid development, easy maintenance, and high accessibility. Built on Vuestic UI, Vue 3, Vite, Pinia, and Tailwind CSS. Maintained by Epicmax (@epicmaxco).",
+  "department": "engineering",
+  "customization": [
+   "استبدال الألوان والخط",
+   "ربط بيانات العميل",
+   "إخفاء الأقسام غير المستخدمة"
+  ]
+ },
+ {
+  "name": "langflow",
+  "repo": "langflow-ai/langflow",
+  "url": "https://github.com/langflow-ai/langflow",
+  "stars": 157635,
+  "stack": "Python",
+  "license": "MIT",
+  "category": "ai agent",
+  "use_case": "وكيل ذكاء اصطناعي",
+  "description": "Langflow is a powerful tool for building and deploying AI-powered agents and workflows.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "توصيل الموديل",
+   "حدود الصلاحيات"
+  ]
+ },
+ {
+  "name": "langchain",
+  "repo": "langchain-ai/langchain",
+  "url": "https://github.com/langchain-ai/langchain",
+  "stars": 151451,
+  "stack": "Python",
+  "license": "MIT",
+  "category": "ai agent",
+  "use_case": "وكيل ذكاء اصطناعي",
+  "description": "The agent engineering platform.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "توصيل الموديل",
+   "حدود الصلاحيات"
+  ]
+ },
+ {
+  "name": "browser-use",
+  "repo": "browser-use/browser-use",
+  "url": "https://github.com/browser-use/browser-use",
+  "stars": 124918,
+  "stack": "Python",
+  "license": "MIT",
+  "category": "ai agent",
+  "use_case": "وكيل ذكاء اصطناعي",
+  "description": "Stealth browser infrastructure for AI agents.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "توصيل الموديل",
+   "حدود الصلاحيات"
+  ]
+ },
+ {
+  "name": "OpenHands",
+  "repo": "OpenHands/OpenHands",
+  "url": "https://github.com/OpenHands/OpenHands",
+  "stars": 96862,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "ai agent",
+  "use_case": "وكيل ذكاء اصطناعي",
+  "description": "🙌 OpenHands: AI-Driven Development",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "توصيل الموديل",
+   "حدود الصلاحيات"
+  ]
+ },
+ {
+  "name": "cal.diy",
+  "repo": "calcom/cal.diy",
+  "url": "https://github.com/calcom/cal.diy",
+  "stars": 51232,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "booking",
+  "use_case": "حجز مواعيد",
+  "description": "Scheduling infrastructure for absolutely everyone.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "الخدمات والمدد",
+   "تذكير واتساب"
+  ]
+ },
+ {
+  "name": "mobiscroll",
+  "repo": "acidb/mobiscroll",
+  "url": "https://github.com/acidb/mobiscroll",
+  "stars": 1542,
+  "stack": "TypeScript",
+  "license": "Apache-2.0",
+  "category": "booking",
+  "use_case": "حجز مواعيد",
+  "description": "Scheduling, event calendar and resource management UI components, and Mobiscroll Connect, the calendar connectivity layer for scheduling products. Index for both; holds the open-source form components and the changelogs.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "الخدمات والمدد",
+   "تذكير واتساب"
+  ]
+ },
+ {
+  "name": "edoc-doctor-appointment-system",
+  "repo": "HashenUdara/edoc-doctor-appointment-system",
+  "url": "https://github.com/HashenUdara/edoc-doctor-appointment-system",
+  "stars": 589,
+  "stack": "PHP",
+  "license": "MIT",
+  "category": "booking",
+  "use_case": "حجز مواعيد",
+  "description": "This PHP-based open source project is a web application for booking medical appointments. Patients can use the platform to easily schedule appointments with their doctors, saving time and effort. The project's source code is open for anyone to use, modify, and distribute according to their needs.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "الخدمات والمدد",
+   "تذكير واتساب"
+  ]
+ },
+ {
+  "name": "planner",
+  "repo": "UretzkyZvi/planner",
+  "url": "https://github.com/UretzkyZvi/planner",
+  "stars": 445,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "booking",
+  "use_case": "حجز مواعيد",
+  "description": "Planner Component: A React component for dynamic appointment management. Features drag-and-drop, date range selections, and integrates with shadcn/ui. Perfect for developers enhancing apps with efficient scheduling capabilities.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "الخدمات والمدد",
+   "تذكير واتساب"
+  ]
+ },
+ {
+  "name": "Doctor-Appointment",
+  "repo": "Ujjalzaman/Doctor-Appointment",
+  "url": "https://github.com/Ujjalzaman/Doctor-Appointment",
+  "stars": 351,
+  "stack": "JavaScript",
+  "license": "MIT",
+  "category": "booking",
+  "use_case": "حجز مواعيد",
+  "description": "A doctor appointment can be obtained by a patient through this website.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "الخدمات والمدد",
+   "تذكير واتساب"
+  ]
+ },
+ {
+  "name": "django-appointment",
+  "repo": "adamspd/django-appointment",
+  "url": "https://github.com/adamspd/django-appointment",
+  "stars": 287,
+  "stack": "Python",
+  "license": "Apache-2.0",
+  "category": "booking",
+  "use_case": "حجز مواعيد",
+  "description": "A Django app for managing appointment scheduling with ease and flexibility.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "الخدمات والمدد",
+   "تذكير واتساب"
+  ]
+ },
+ {
+  "name": "AppointmentScheduler",
+  "repo": "slabiak/AppointmentScheduler",
+  "url": "https://github.com/slabiak/AppointmentScheduler",
+  "stars": 218,
+  "stack": "Java",
+  "license": "MIT",
+  "category": "booking",
+  "use_case": "حجز مواعيد",
+  "description": "Application to schedule appointments written in Java (Spring Boot)",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "الخدمات والمدد",
+   "تذكير واتساب"
+  ]
+ },
+ {
+  "name": "laravel-crm",
+  "repo": "krayin/laravel-crm",
+  "url": "https://github.com/krayin/laravel-crm",
+  "stars": 24483,
+  "stack": "PHP",
+  "license": "MIT",
+  "category": "crm",
+  "use_case": "إدارة عملاء ومتابعة",
+  "description": "Krayin CRM is Free & Open Source CRM Built with Laravel for Customer, Lead, and Sales Management.",
+  "department": "sales",
+  "customization": [
+   "استبدال الهوية",
+   "استيراد قاعدة العملاء",
+   "ضبط مراحل البيع",
+   "ربط واتساب"
+  ]
+ },
+ {
+  "name": "Django-CRM",
+  "repo": "Django-CRM/Django-CRM",
+  "url": "https://github.com/Django-CRM/Django-CRM",
+  "stars": 2496,
+  "stack": "Python",
+  "license": "MIT",
+  "category": "crm",
+  "use_case": "إدارة عملاء ومتابعة",
+  "description": "BottleCRM: free, open-source (MIT) Django CRM with sales, support tickets and invoicing in one app. Unlimited users; self-host or use the hosted app.",
+  "department": "sales",
+  "customization": [
+   "استبدال الهوية",
+   "استيراد قاعدة العملاء",
+   "ضبط مراحل البيع",
+   "ربط واتساب"
+  ]
+ },
+ {
+  "name": "ui",
+  "repo": "shadcn-ui/ui",
+  "url": "https://github.com/shadcn-ui/ui",
+  "stars": 132318,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "design system",
+  "use_case": "نظام تصميم",
+  "description": "Composable, accessible components with thoughtful defaults. Build your own component library with code you can customize, extend, and make your own.",
+  "department": "design",
+  "customization": [
+   "الألوان والخطوط",
+   "المكوّنات المستخدمة فقط"
+  ]
+ },
+ {
+  "name": "material-ui",
+  "repo": "mui/material-ui",
+  "url": "https://github.com/mui/material-ui",
+  "stars": 99620,
+  "stack": "JavaScript",
+  "license": "MIT",
+  "category": "design system",
+  "use_case": "نظام تصميم",
+  "description": "Material UI: Comprehensive React component library that implements Google's Material Design. Free forever.",
+  "department": "design",
+  "customization": [
+   "الألوان والخطوط",
+   "المكوّنات المستخدمة فقط"
+  ]
+ },
+ {
+  "name": "primitives",
+  "repo": "radix-ui/primitives",
+  "url": "https://github.com/radix-ui/primitives",
+  "stars": 20005,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "design system",
+  "use_case": "نظام تصميم",
+  "description": "Radix Primitives is an open-source UI component library for building high-quality, accessible design systems and web apps. Maintained by @workos.",
+  "department": "design",
+  "customization": [
+   "الألوان والخطوط",
+   "المكوّنات المستخدمة فقط"
+  ]
+ },
+ {
+  "name": "saleor",
+  "repo": "saleor/saleor",
+  "url": "https://github.com/saleor/saleor",
+  "stars": 23706,
+  "stack": "Python",
+  "license": "BSD-3-Clause",
+  "category": "ecommerce",
+  "use_case": "متجر إلكتروني",
+  "description": "Saleor Core: the high performance, composable, headless commerce API.",
+  "department": "engineering",
+  "customization": [
+   "الهوية والصور",
+   "الشحن والمحافظات",
+   "الدفع عند الاستلام",
+   "ربط المخزون"
+  ]
+ },
+ {
+  "name": "spree",
+  "repo": "spree/spree",
+  "url": "https://github.com/spree/spree",
+  "stars": 15923,
+  "stack": "Ruby",
+  "license": "BSD-3-Clause",
+  "category": "ecommerce",
+  "use_case": "متجر إلكتروني",
+  "description": "Open Source Platform for DTC, B2B Commerce, Marketplaces & Omnichannel. REST APIs, TypeScript SDKs, and production-ready Next.js storefront. Self-host it. Own your data. No vendor lock-in. Zero platform fees.",
+  "department": "engineering",
+  "customization": [
+   "الهوية والصور",
+   "الشحن والمحافظات",
+   "الدفع عند الاستلام",
+   "ربط المخزون"
+  ]
+ },
+ {
+  "name": "Sylius",
+  "repo": "Sylius/Sylius",
+  "url": "https://github.com/Sylius/Sylius",
+  "stars": 8589,
+  "stack": "PHP",
+  "license": "MIT",
+  "category": "ecommerce",
+  "use_case": "متجر إلكتروني",
+  "description": "Headless open-source eCommerce platform on top of PHP/Symfony/API Platform",
+  "department": "engineering",
+  "customization": [
+   "الهوية والصور",
+   "الشحن والمحافظات",
+   "الدفع عند الاستلام",
+   "ربط المخزون"
+  ]
+ },
+ {
+  "name": "aureuserp",
+  "repo": "aureuserp/aureuserp",
+  "url": "https://github.com/aureuserp/aureuserp",
+  "stars": 12605,
+  "stack": "PHP",
+  "license": "MIT",
+  "category": "erp",
+  "use_case": "نظام إدارة موارد",
+  "description": "Free and Open Source ERP software",
+  "department": "engineering",
+  "customization": [
+   "استبدال اسم الشركة والألوان",
+   "تعريب الحقول والقوائم",
+   "ربط الفواتير بالضريبة المصرية",
+   "إعداد المستخدمين والصلاحيات"
+  ]
+ },
+ {
+  "name": "grocy",
+  "repo": "grocy/grocy",
+  "url": "https://github.com/grocy/grocy",
+  "stars": 9846,
+  "stack": "JavaScript",
+  "license": "MIT",
+  "category": "erp",
+  "use_case": "نظام إدارة موارد",
+  "description": "ERP Beyond Your Fridge - Grocy is a web-based self-hosted groceries & household management solution for your home",
+  "department": "engineering",
+  "customization": [
+   "استبدال اسم الشركة والألوان",
+   "تعريب الحقول والقوائم",
+   "ربط الفواتير بالضريبة المصرية",
+   "إعداد المستخدمين والصلاحيات"
+  ]
+ },
+ {
+  "name": "gauzy",
+  "repo": "ever-co/gauzy",
+  "url": "https://github.com/ever-co/gauzy",
+  "stars": 9003,
+  "stack": "TypeScript",
+  "license": "Apache-2.0",
+  "category": "erp",
+  "use_case": "نظام إدارة موارد",
+  "description": "Ever® Gauzy™ - Open Business Management Platform (ERP/CRM/HRM/ATS/PM) - https://gauzy.co",
+  "department": "engineering",
+  "customization": [
+   "استبدال اسم الشركة والألوان",
+   "تعريب الحقول والقوائم",
+   "ربط الفواتير بالضريبة المصرية",
+   "إعداد المستخدمين والصلاحيات"
+  ]
+ },
+ {
+  "name": "InvenTree",
+  "repo": "inventree/InvenTree",
+  "url": "https://github.com/inventree/InvenTree",
+  "stars": 8306,
+  "stack": "Python",
+  "license": "MIT",
+  "category": "erp",
+  "use_case": "نظام إدارة موارد",
+  "description": "Open Source Inventory Management System",
+  "department": "engineering",
+  "customization": [
+   "استبدال اسم الشركة والألوان",
+   "تعريب الحقول والقوائم",
+   "ربط الفواتير بالضريبة المصرية",
+   "إعداد المستخدمين والصلاحيات"
+  ]
+ },
+ {
+  "name": "jshERP",
+  "repo": "jishenghua/jshERP",
+  "url": "https://github.com/jishenghua/jshERP",
+  "stars": 4826,
+  "stack": "Java",
+  "license": "Apache-2.0",
+  "category": "erp",
+  "use_case": "نظام إدارة موارد",
+  "description": "管伊佳ERP（原名华夏ERP）基于SpringBoot框架和SaaS模式，立志为中小企业提供开源好用的ERP软件，目前专注进销存+财务功能。主要模块有零售管理、采购管理、销售管理、仓库管理、财务管理、报表查询、系统管理等。支持预付款、收入支出、仓库调拨、组装拆卸、订单等特色功能。拥有库存状况、出入库统计等报表。同时对角色和权限进行了细致全面控制，精确到每个按钮和菜单。",
+  "department": "engineering",
+  "customization": [
+   "استبدال اسم الشركة والألوان",
+   "تعريب الحقول والقوائم",
+   "ربط الفواتير بالضريبة المصرية",
+   "إعداد المستخدمين والصلاحيات"
+  ]
+ },
+ {
+  "name": "erpsaas",
+  "repo": "andrewdwallo/erpsaas",
+  "url": "https://github.com/andrewdwallo/erpsaas",
+  "stars": 1489,
+  "stack": "PHP",
+  "license": "MIT",
+  "category": "erp",
+  "use_case": "نظام إدارة موارد",
+  "description": "A Laravel and Filament-powered accounting platform featuring full double-entry accrual accounting, delivering modern automation for professional financial management.",
+  "department": "engineering",
+  "customization": [
+   "استبدال اسم الشركة والألوان",
+   "تعريب الحقول والقوائم",
+   "ربط الفواتير بالضريبة المصرية",
+   "إعداد المستخدمين والصلاحيات"
+  ]
+ },
+ {
+  "name": "InventorySystem",
+  "repo": "ronknight/InventorySystem",
+  "url": "https://github.com/ronknight/InventorySystem",
+  "stars": 472,
+  "stack": "PHP",
+  "license": "MIT",
+  "category": "erp",
+  "use_case": "نظام إدارة موارد",
+  "description": "🖥️ Free inventory system for small businesses: products, stock, orders, invoices and sales reports. v2.0 runs on CodeIgniter 4, PHP 8 and MySQL. Started from CodersFolder's Stock Management System v2 (2018); the views and schema are still theirs and not MIT (see THIRD_PARTY_NOTICES.md).",
+  "department": "engineering",
+  "customization": [
+   "استبدال اسم الشركة والألوان",
+   "تعريب الحقول والقوائم",
+   "ربط الفواتير بالضريبة المصرية",
+   "إعداد المستخدمين والصلاحيات"
+  ]
+ },
+ {
+  "name": "SolidInvoice",
+  "repo": "SolidInvoice/SolidInvoice",
+  "url": "https://github.com/SolidInvoice/SolidInvoice",
+  "stars": 1009,
+  "stack": "PHP",
+  "license": "MIT",
+  "category": "invoice",
+  "use_case": "فواتير ومحاسبة",
+  "description": "Simple and elegant invoicing solution.",
+  "department": "finance",
+  "customization": [
+   "الهوية",
+   "ضريبة القيمة المضافة",
+   "ترقيم الفواتير",
+   "تصدير للإكسل"
+  ]
+ },
+ {
+  "name": "Next-JS-Landing-Page-Starter-Template",
+  "repo": "ixartz/Next-JS-Landing-Page-Starter-Template",
+  "url": "https://github.com/ixartz/Next-JS-Landing-Page-Starter-Template",
+  "stars": 2143,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "landing page",
+  "use_case": "صفحة هبوط",
+  "description": "🚀 Free NextJS Landing Page Template written in Tailwind CSS 3 and TypeScript ⚡️ Made with developer experience first: Next.js 14 + TypeScript + ESLint + Prettier + Husky + Lint-Staged + VSCode + Netlify + PostCSS + Tailwind CSS",
+  "department": "marketing",
+  "customization": [
+   "الهوية والنصوص",
+   "نموذج تواصل",
+   "تحسين سرعة وأرشفة"
+  ]
+ },
+ {
+  "name": "React-Landing-Page-Template",
+  "repo": "issaafalkattan/React-Landing-Page-Template",
+  "url": "https://github.com/issaafalkattan/React-Landing-Page-Template",
+  "stars": 1648,
+  "stack": "JavaScript",
+  "license": "MIT",
+  "category": "landing page",
+  "use_case": "صفحة هبوط",
+  "description": "A simple react one page landing page templates for startups/companies",
+  "department": "marketing",
+  "customization": [
+   "الهوية والنصوص",
+   "نموذج تواصل",
+   "تحسين سرعة وأرشفة"
+  ]
+ },
+ {
+  "name": "laravel-pos",
+  "repo": "angkosal/laravel-pos",
+  "url": "https://github.com/angkosal/laravel-pos",
+  "stars": 516,
+  "stack": "PHP",
+  "license": "MIT",
+  "category": "pos",
+  "use_case": "نقطة بيع كاشير",
+  "description": "Web Based Point Of Sale(POS) Application using Laravel",
+  "department": "engineering",
+  "customization": [
+   "ضبط الأصناف والأسعار",
+   "طبع الإيصال",
+   "ربط المخزون",
+   "تدريب الكاشير"
+  ]
+ },
+ {
+  "name": "react-point-of-sale",
+  "repo": "shanmugharajk/react-point-of-sale",
+  "url": "https://github.com/shanmugharajk/react-point-of-sale",
+  "stars": 427,
+  "stack": "JavaScript",
+  "license": "MIT",
+  "category": "pos",
+  "use_case": "نقطة بيع كاشير",
+  "description": "A simple point of sale app built in NextJs",
+  "department": "engineering",
+  "customization": [
+   "ضبط الأصناف والأسعار",
+   "طبع الإيصال",
+   "ربط المخزون",
+   "تدريب الكاشير"
+  ]
+ },
+ {
+  "name": "go-pos",
+  "repo": "bagashiz/go-pos",
+  "url": "https://github.com/bagashiz/go-pos",
+  "stars": 355,
+  "stack": "Go",
+  "license": "MIT",
+  "category": "pos",
+  "use_case": "نقطة بيع كاشير",
+  "description": "Simple RESTful Point of Sale (POS) Service API written in Go using Gin web framework, PostgreSQL database, and Redis cache. Proof of concept of implementing Hexagonal Architecture in Go.",
+  "department": "engineering",
+  "customization": [
+   "ضبط الأصناف والأسعار",
+   "طبع الإيصال",
+   "ربط المخزون",
+   "تدريب الكاشير"
+  ]
+ },
+ {
+  "name": "FloCafe",
+  "repo": "FreeOpenSourcePOS/FloCafe",
+  "url": "https://github.com/FreeOpenSourcePOS/FloCafe",
+  "stars": 268,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "pos",
+  "use_case": "نقطة بيع كاشير",
+  "description": "Free, open-source, offline-first Point of Sale (POS) for cafes, restaurants, and food businesses.",
+  "department": "engineering",
+  "customization": [
+   "ضبط الأصناف والأسعار",
+   "طبع الإيصال",
+   "ربط المخزون",
+   "تدريب الكاشير"
+  ]
+ },
+ {
+  "name": "laravel-point-of-sale",
+  "repo": "fajarghifar/laravel-point-of-sale",
+  "url": "https://github.com/fajarghifar/laravel-point-of-sale",
+  "stars": 263,
+  "stack": "CSS",
+  "license": "MIT",
+  "category": "pos",
+  "use_case": "نقطة بيع كاشير",
+  "description": "✍️Building a Point of Sale system with Laravel 10.",
+  "department": "engineering",
+  "customization": [
+   "ضبط الأصناف والأسعار",
+   "طبع الإيصال",
+   "ربط المخزون",
+   "تدريب الكاشير"
+  ]
+ },
+ {
+  "name": "saas-starter",
+  "repo": "nextjs/saas-starter",
+  "url": "https://github.com/nextjs/saas-starter",
+  "stars": 16306,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "saas starter",
+  "use_case": "منصة اشتراكات",
+  "description": "Get started quickly with Next.js, Postgres, Stripe, and shadcn/ui.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "بوابة الدفع المحلي",
+   "خطط الأسعار"
+  ]
+ },
+ {
+  "name": "Next-js-Boilerplate",
+  "repo": "ixartz/Next-js-Boilerplate",
+  "url": "https://github.com/ixartz/Next-js-Boilerplate",
+  "stars": 13111,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "saas starter",
+  "use_case": "منصة اشتراكات",
+  "description": "🚀🎉📚 Nextjs Boilerplate and Starter with App Router and Page Router support, Tailwind CSS 4 and TypeScript ⚡️ Made with developer experience first: Next.js 16 + TypeScript + ESLint + Prettier + Drizzle ORM + Husky + Lint-Staged + Vitest + Testing Library + Playwright + Storybook + Commitlint + VSCode + Sentry + PostCSS + Tailwind CSS ✨",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "بوابة الدفع المحلي",
+   "خطط الأسعار"
+  ]
+ },
+ {
+  "name": "saas-starter-kit",
+  "repo": "boxyhq/saas-starter-kit",
+  "url": "https://github.com/boxyhq/saas-starter-kit",
+  "stars": 4974,
+  "stack": "TypeScript",
+  "license": "Apache-2.0",
+  "category": "saas starter",
+  "use_case": "منصة اشتراكات",
+  "description": "🔥 Enterprise SaaS Starter Kit - Kickstart your enterprise app development with the Next.js SaaS boilerplate 🚀",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "بوابة الدفع المحلي",
+   "خطط الأسعار"
+  ]
+ },
+ {
+  "name": "next-saas-starter",
+  "repo": "Blazity/next-saas-starter",
+  "url": "https://github.com/Blazity/next-saas-starter",
+  "stars": 1710,
+  "stack": "TypeScript",
+  "license": "MIT",
+  "category": "saas starter",
+  "use_case": "منصة اشتراكات",
+  "description": "⚡️ Free Next.js responsive landing page template for SaaS products made using JAMStack architecture.",
+  "department": "engineering",
+  "customization": [
+   "الهوية",
+   "بوابة الدفع المحلي",
+   "خطط الأسعار"
+  ]
+ }
+]

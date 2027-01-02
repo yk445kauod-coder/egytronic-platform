@@ -15,10 +15,24 @@ export async function health({ env }: Ctx) {
   } catch {
     db = 'down';
   }
+  // The door screen names the company's size, so the count comes from the
+  // company rather than from a number someone typed into a template.
+  let counts = { agents: 0, templates: 0, products: 0 };
+  if (db === 'up') {
+    const row = await first<any>(
+      env,
+      `SELECT (SELECT COUNT(*) FROM os_agents) agents,
+              (SELECT COUNT(*) FROM os_templates) templates,
+              (SELECT COUNT(*) FROM os_products) products`,
+    ).catch(() => null);
+    if (row) counts = { agents: row.agents, templates: row.templates, products: row.products };
+  }
+
   return json({
     ok: db === 'up',
     service: 'egytronic-os',
     db,
+    counts,
     time: now(),
     models: (env.MODEL_CHAIN || '').split(',').filter(Boolean),
     repo: env.GITHUB_REPO || null,
