@@ -28,10 +28,16 @@ export async function health({ env }: Ctx) {
     if (row) counts = { agents: row.agents, templates: row.templates, products: row.products };
   }
 
+  const tickRow = db === 'up'
+    ? await first<any>(env, `SELECT value FROM os_settings WHERE key='last_tick'`).catch(() => null)
+    : null;
+  const [tickAt, tickSource] = String(tickRow?.value || '').split('|');
+
   return json({
     ok: db === 'up',
     service: 'egytronic-os',
     db,
+    schedule: tickAt ? { last_tick: tickAt, by: tickSource || 'unknown' } : null,
     counts,
     time: now(),
     models: (env.MODEL_CHAIN || '').split(',').filter(Boolean),
@@ -178,8 +184,11 @@ async function startSession(env: Env, agentId: string | null, taskId: string | n
 }
 
 // Cron tick: fires due cron triggers, then drains the todo queue.
-export async function tick({ env }: Ctx) {
+export async function tick({ env, request, url }: Ctx) {
   const at = new Date();
+  // ?digest=1 speaks the morning message now, so the notification can be tested
+  // without waiting for 09:00 Cairo.
+  const forceDigest = url?.searchParams.get('digest') === '1';
   const fired: unknown[] = [];
   const triggers = await all<any>(env, `SELECT * FROM os_triggers WHERE enabled=1 AND type='cron'`);
   for (const t of triggers) {
@@ -215,9 +224,18 @@ export async function tick({ env }: Ctx) {
   }
 
   await housekeeping(env, at).catch(() => null);
-  const digest = await maybeDigest(env, at).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  const digest = await maybeDigest(env, at, forceDigest).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
 
-  return json({ ok: true, at: at.toISOString(), fired, drained, digest });
+  // Who rang the bell matters: Cloudflare's own cron is the schedule, a GitHub
+  // job or a human is the fallback, and the health page names the last one.
+  const source = (request?.headers.get('x-cron-source') || 'manual').slice(0, 40);
+  await run(
+    env,
+    `INSERT OR REPLACE INTO os_settings (key, value, updated_at) VALUES ('last_tick', ?, datetime('now'))`,
+    `${at.toISOString()}|${source}`,
+  ).catch(() => null);
+
+  return json({ ok: true, at: at.toISOString(), source, fired, drained, digest });
 }
 
 export async function dispatch({ request, env }: Ctx) {

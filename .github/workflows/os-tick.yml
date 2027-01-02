@@ -1,13 +1,13 @@
 name: os-tick
 
-# The account is at the Workers Free cap of 5 cron triggers, so the OS tick is
-# driven from here every 15 minutes. It calls the same endpoint the Cloudflare
-# cron worker exposes, which fires due triggers and drains the task queue into
-# agent sessions.
-
+# The schedule lives on Cloudflare: the egytronic-os-cron worker holds a Durable
+# Object alarm that re-arms itself every five minutes and presses
+# /api/cron/tick. This job is a monitor, not a scheduler — it runs hourly, and it
+# only rings the bell when the alarm has gone quiet, so the OS keeps ticking even
+# if the alarm is ever dropped.
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -18,10 +18,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  tick:
+  watch:
     runs-on: ubuntu-latest
     steps:
-      # The cron worker holds CRON_SECRET and forwards the tick, so this
-      # workflow needs no repository secrets either.
-      - name: Tick
-        run: curl -fsS -X POST https://egytronic-os-cron.yk445kauod.workers.dev/tick | tee tick.json
+      - name: Is the Cloudflare timer alive?
+        run: |
+          set -euo pipefail
+          health=$(curl -fsS https://egytronic-os.pages.dev/api/health)
+          echo "$health" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("last tick:", d.get("schedule"))'
+          stale=$(echo "$health" | python3 -c '
+import json,sys,datetime
+d=json.load(sys.stdin).get("schedule") or {}
+at=d.get("last_tick")
+if not at:
+    print("yes"); raise SystemExit
+then=datetime.datetime.fromisoformat(at.replace("Z","+00:00"))
+age=(datetime.datetime.now(datetime.timezone.utc)-then).total_seconds()/60
+print("yes" if age > 20 else "no")
+')
+          if [ "$stale" = "yes" ]; then
+            echo "::warning::the Cloudflare alarm has not ticked for over 20 minutes — ringing it by hand"
+            curl -fsS -X POST https://egytronic-os-cron.yk445kauod.workers.dev/tick | tee tick.json
+          else
+            echo "the alarm is doing its job"
+          fi

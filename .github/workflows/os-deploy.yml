@@ -67,6 +67,13 @@ jobs:
         working-directory: os
         run: node scripts/push-vector.mjs
 
+      # The schedule is a Worker (see os/cron-worker): it must ship with the code
+      # that answers the tick, or the alarm keeps pressing an old contract.
+      - name: Deploy the cron worker
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
+        working-directory: os/cron-worker
+        run: npx -y wrangler@3 deploy
+
       - name: Deploy to Pages
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         working-directory: os

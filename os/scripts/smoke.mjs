@@ -54,6 +54,13 @@ const main = async () => {
   const health = await get('/api/health');
   check('health answers', health.status === 200);
 
+  // A notification with the browser closed is only as good as the timer behind
+  // it, so the health page must name the last tick.
+  const h = JSON.parse(health.body || '{}');
+  const tickAt = h.schedule?.last_tick || '';
+  check('a tick has happened and is dated', Boolean(tickAt) && !Number.isNaN(Date.parse(tickAt)), `${tickAt} by ${h.schedule?.by}`);
+  check('the tick is fresh (under an hour)', Date.now() - Date.parse(tickAt) < 3600_000, tickAt);
+
   const shop = await get(`/shop/${SLUG}`);
   check('shop page answers', shop.status === 200);
 

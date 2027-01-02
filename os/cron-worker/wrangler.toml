@@ -1,0 +1,19 @@
+# The bell ringer for egytronic-os. Pages Functions cannot schedule, and the
+# account's five free Cron Triggers belong to other products, so the timer is a
+# Durable Object alarm that re-arms itself every five minutes.
+#
+#   npx wrangler deploy          (from this folder)
+#   npx wrangler secret put CRON_SECRET
+name = "egytronic-os-cron"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+[durable_objects]
+bindings = [{ name = "TICKER", class_name = "Ticker" }]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ticker"]
+
+[vars]
+OS_URL = "https://egytronic-os.pages.dev"
