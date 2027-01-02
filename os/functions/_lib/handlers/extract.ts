@@ -37,7 +37,7 @@ export async function extract({ env, request }: Ctx) {
   // A PDF or a photo was already turned into this JSON by the vision model, so
   // asking a second model to read its own output loses items. Parse it directly
   // and only fall back to a text pass when that fails.
-  const direct = kind === 'pdf' || kind === 'image' ? extractJson(payload) : null;
+  const direct: any = kind === 'pdf' || kind === 'image' ? extractJson(payload) : null;
   if (direct && Array.isArray(direct.items) && direct.items.length) {
     parsed = direct;
   } else {

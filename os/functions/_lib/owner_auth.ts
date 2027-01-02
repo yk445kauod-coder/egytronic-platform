@@ -75,6 +75,13 @@ export async function makeSession(session: OwnerSession, env: Env): Promise<stri
   return `${body}.${await hmac(body, env)}`;
 }
 
+/** Reissues a valid session with a token. Cookies minted before CSRF existed
+ *  keep working: the first page they open is served with a replacement. */
+export async function withFreshCsrf(session: OwnerSession, env: Env): Promise<{ session: OwnerSession; setCookie: string }> {
+  const renewed: OwnerSession = { ...session, csrf: randomHex(16), exp: Date.now() + SESSION_MS };
+  return { session: renewed, setCookie: cookie(session.slug, await makeSession(renewed, env)) };
+}
+
 export function csrfOk(session: OwnerSession, token: string): boolean {
   return Boolean(session.csrf) && sameString(token, String(session.csrf));
 }

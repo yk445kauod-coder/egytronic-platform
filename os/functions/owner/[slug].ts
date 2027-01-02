@@ -1,7 +1,7 @@
 import { all, first, run } from '../_lib/db';
 import { put as storagePut } from '../_lib/storage';
 import { id, type Env } from '../_lib/http';
-import { checkOwner, cookie, csrfOk, makeSession, readSession } from '../_lib/owner_auth';
+import { checkOwner, cookie, csrfOk, makeSession, readSession, withFreshCsrf } from '../_lib/owner_auth';
 import { pushRef } from '../_lib/push';
 
 const esc = (v: unknown) =>
@@ -187,8 +187,10 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
   var SLUG = ${JSON.stringify(slug)};
   var VAPID = ${JSON.stringify(String((env as any).VAPID_PUBLIC || ''))};
   // The same token every form carries: the push endpoints take the cookie for
-  // identity and this header for proof the request came from this page.
-  var CSRF = (document.querySelector('input[name="csrf"]') || {}).value || '';
+  // identity and this header for proof the request came from this page. It is
+  // printed here by the server rather than read from the DOM, because a session
+  // minted before the token existed renders no form to read it from.
+  var CSRF = ${JSON.stringify(String(s.csrf || ''))} || (document.querySelector('input[name="csrf"]') || {}).value || '';
   var msg = function(t){ document.getElementById('pushmsg').textContent = t; };
   var key = function(s){
     var p = (s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g,'+').replace(/_/g,'/');
@@ -480,14 +482,24 @@ export const onRequest = async (context: any): Promise<Response> => {
     });
   }
 
-  const session = await readSession(context.request, env, slug);
+  let session = await readSession(context.request, env, slug);
   if (!session) return html(loginPage(tenant.name, '', slug, Number((tenant as any).demo) === 1));
+  // Sessions minted before CSRF existed are still valid cookies. Rather than
+  // serving a dashboard whose forms have no token — every button then answers
+  // "مش مسجل دخول" or "توكن الصفحة ناقص" — the session is reissued with one.
+  let renewed = '';
+  if (!session.csrf) {
+    const fresh = await withFreshCsrf(session, env);
+    session = fresh.session;
+    renewed = fresh.setCookie;
+  }
   const q = new URL(context.request.url).searchParams;
   const slip = q.get('slip');
   if (slip) return html(await slipPage(env, session, slug, slip));
   // back() answers with ?m=…, and until now nothing read it: every save and every
   // order click finished silently, so the owner could not tell what happened.
-  return html(await dashboard(env, session, slug, String(q.get('m') || '').slice(0, 200)));
+  const page = await dashboard(env, session, slug, String(q.get('m') || '').slice(0, 200));
+  return renewed ? new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8', 'set-cookie': renewed } }) : html(page);
 };
 
 /** The paper the driver carries: one order, big enough to read at a door, and

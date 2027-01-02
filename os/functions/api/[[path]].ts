@@ -23,7 +23,9 @@ import * as docs from '../_lib/handlers/docs';
 import * as channels from '../_lib/handlers/channels';
 import * as push from '../_lib/handlers/push';
 
-type Ctx = { request: Request; env: Env; params: Record<string, string>; url: URL };
+// `runSession` arrives on the run-token routes only; every handler receives it
+// in the same shape so one signature covers them all.
+type Ctx = { request: Request; env: Env; params: Record<string, string>; url: URL; runSession?: { id: string } | null };
 type Handler = (ctx: Ctx) => Promise<Response>;
 
 const routes: [string, string, Handler][] = [

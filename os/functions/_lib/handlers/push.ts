@@ -11,7 +11,11 @@ type Ctx = { request: Request; env: Env; params: Record<string, string>; url: UR
 async function ownerOf(request: Request, env: Env, slug: string) {
   const session = await readSession(request, env, slug);
   if (!session) return { error: fail('مش مسجل دخول', 401) };
-  if (!csrfOk(session, request.headers.get('x-csrf') || '')) return { error: fail('توكن الصفحة ناقص', 403) };
+  if (!csrfOk(session, request.headers.get('x-csrf') || '')) {
+    // Two different failures: a page that never had a token (old session) needs
+    // a reload, a page with the wrong one needs suspicion.
+    return { error: fail(session.csrf ? 'توكن الصفحة غلط' : 'الصفحة قديمة — اعمل تحديث', 403) };
+  }
   return { session };
 }
 

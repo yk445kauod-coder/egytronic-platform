@@ -86,6 +86,9 @@ const main = async () => {
   const token = (dash.body.match(/name="csrf" value="([0-9a-f]{32})"/) || [])[1];
   check('dashboard opens', dash.status === 200);
   check('every form carries a csrf token', Boolean(token));
+  // The push buttons read the token from a server-printed variable, because a
+  // session minted before the token existed renders no form to read it from.
+  check('the page prints its own token', /var CSRF = "[0-9a-f]{32}"/.test(dash.body));
 
   // ---- notifications: the cookie must reach /api, and the page must prove
   // itself with the token every form already carries ------------------------

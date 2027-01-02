@@ -20,7 +20,6 @@ export async function upload({ env, request }: Ctx) {
     name = file.name || 'file';
     type = file.type || type;
     bytes = await file.arrayBuffer();
-    key = storageKey(str((form.get('kind') as string) || 'img', str((form.get('tenant') as string) || 'shared', 40), name), str((form.get('tenant') as string) || 'shared', 40), name);
     key = `${str((form.get('kind') as string) || 'img', 20)}/${str((form.get('tenant') as string) || 'shared', 40)}/${Date.now().toString(36)}${(name.match(/\.\w+$/) || ['.bin'])[0].toLowerCase()}`;
   } else {
     const b = (await request.json().catch(() => ({}))) as any;
