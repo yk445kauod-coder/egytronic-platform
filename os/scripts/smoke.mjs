@@ -11,7 +11,8 @@ const BASE = (process.env.BASE || 'https://egytronic-os.pages.dev').replace(/\/$
 const SLUG = process.env.SMOKE_SLUG || 'site-a739';
 const PASSWORD = process.env.SMOKE_PASSWORD || '';
 const NAME = 'SMOKE-TEST';
-const UA = { 'user-agent': 'egytronic-smoke' };
+const KEY = process.env.OS_KEY || '';
+const UA = { 'user-agent': 'egytronic-smoke', ...(KEY ? { 'x-os-key': KEY } : {}) };
 
 let failed = 0;
 const check = (label, ok, detail = '') => {
@@ -98,6 +99,11 @@ const main = async () => {
     cookie,
   );
   check('test product stocked with one', saved.status === 303);
+
+  // The previous run switched it off, and a product that is off is not in the
+  // cart at all: the shop answers "empty" rather than "sold out".
+  const on = await form(`/owner/${SLUG}`, { action: 'product_on', id: productId, csrf: token }, cookie);
+  check('test product back on sale', on.status === 303, `status ${on.status}`);
 
   // ---- the order ---------------------------------------------------------
   const sold = await json(`/shop/${SLUG}`, {

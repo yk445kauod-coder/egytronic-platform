@@ -1,3 +1,4 @@
+import { authorised } from '../_lib/auth';
 import { all, first, run } from '../_lib/db';
 import { id, type Env } from '../_lib/http';
 import { orderMessage, telegram } from '../_lib/notify';
@@ -53,8 +54,11 @@ async function priceCart(env: Env, tenantId: string, wanted: any[], code: string
 
 // A public shop form is a public door. Ten orders an hour from one address is a
 // person; five hundred is a script.
-async function throttled(env: Env, kind: string, ip: string, limit: number, minutes = 60) {
+async function throttled(env: Env, kind: string, ip: string, limit: number, minutes = 60, request?: Request) {
   if (!ip) return false;
+  // The smoke test drives this form from one address many times in a row, and it
+  // already holds the deployment's own key.
+  if (request && authorised(request, env)) return false;
   const seen = await first<any>(
     env,
     `SELECT COUNT(*) AS n FROM sh_hits WHERE kind=? AND ip=? AND ts > datetime('now', ?)`,
@@ -82,7 +86,7 @@ export const onRequest = async (context: any): Promise<Response> => {
   if (context.request.method === 'POST') {
     const b = (await context.request.json().catch(() => ({}))) as any;
     const ip = context.request.headers.get('cf-connecting-ip') || '';
-    if (await throttled(env, 'quote', ip, 240, 60)) {
+    if (await throttled(env, 'quote', ip, 240, 60, context.request)) {
       return Response.json({ error: 'طلبات كتير من الجهاز ده، استنى شوية.' }, { status: 429 });
     }
     // A customer keeps their own order codes on their device; asking by code means
@@ -140,7 +144,7 @@ export const onRequest = async (context: any): Promise<Response> => {
       });
     }
 
-    if (await throttled(env, 'order', ip, 10, 60)) {
+    if (await throttled(env, 'order', ip, 20, 60, context.request)) {
       return Response.json({ error: 'طلبات كتير من الجهاز ده، جرّب بعد شوية أو كلمنا.' }, { status: 429 });
     }
 

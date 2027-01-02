@@ -165,7 +165,7 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
       </form></td>
   <td><form method="post" id="f_${esc(x.id)}"><input type="hidden" name="action" value="product_save"><input type="hidden" name="id" value="${esc(x.id)}"></form>
       <button class="light" form="f_${esc(x.id)}">حفظ التفاصيل</button>
-      ${x.active ? `<form method="post" class="f"><input type="hidden" name="action" value="product_off"><input type="hidden" name="id" value="${esc(x.id)}"><button class="ghost">إيقاف</button></form>` : '<span class="muted">موقوف</span>'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">مفيش منتجات.</td></tr>'}</table>
+      ${x.active ? `<form method="post" class="f"><input type="hidden" name="action" value="product_off"><input type="hidden" name="id" value="${esc(x.id)}"><button class="ghost">إيقاف</button></form>` : `<form method="post" class="f"><input type="hidden" name="action" value="product_on"><input type="hidden" name="id" value="${esc(x.id)}"><input type="hidden" name="name" value="عرض"><button class="light">تشغيل</button></form>`}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">مفيش منتجات.</td></tr>'}</table>
 <form method="post" class="row" style="margin-top:9px"><input type="hidden" name="action" value="product_add">
   <input name="name" placeholder="منتج جديد" style="max-width:230px"><input name="price" placeholder="السعر" inputmode="decimal" style="max-width:110px">
   <button class="light">إضافة</button></form>
@@ -373,6 +373,10 @@ export const onRequest = async (context: any): Promise<Response> => {
     }
     if (action === 'product_off') {
       await run(env, `UPDATE sh_products SET active=0 WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
+      return back();
+    }
+    if (action === 'product_on') {
+      await run(env, `UPDATE sh_products SET active=1 WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
       return back();
     }
     if (action === 'variant_add') {
