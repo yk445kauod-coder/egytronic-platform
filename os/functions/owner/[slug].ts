@@ -2,6 +2,7 @@ import { all, first, run } from '../_lib/db';
 import { put as storagePut } from '../_lib/storage';
 import { id, type Env } from '../_lib/http';
 import { checkOwner, cookie, makeSession, readSession } from '../_lib/owner_auth';
+import { telegram } from '../_lib/notify';
 
 const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
@@ -46,12 +47,16 @@ async function dashboard(env: Env, s: any, slug: string, note = '') {
   const bookings = await all<any>(env, `SELECT b.*, s.name AS service FROM bk_bookings b LEFT JOIN bk_services s ON s.id=b.service_id WHERE b.tenant_id=? ORDER BY b.slot_at DESC LIMIT 30`, t);
   const services = await all<any>(env, `SELECT * FROM bk_services WHERE tenant_id=? ORDER BY sort`, t);
   const orders = await all<any>(env, `SELECT * FROM sh_orders WHERE tenant_id=? ORDER BY created_at DESC LIMIT 20`, t);
+  const newOrders = orders.filter((o: any) => o.status === 'new').length;
   const products = await all<any>(env, `SELECT * FROM sh_products WHERE tenant_id=? ORDER BY name LIMIT 30`, t);
+  // Three is the point where a week of orders runs a shelf dry; anything under it
+  // is worth seeing before a customer finds it sold out.
+  const lowStock = products.filter((p: any) => p.active && Number(p.stock) <= 3);
   const variants = await all<any>(env, `SELECT * FROM sh_variants WHERE tenant_id=? ORDER BY sort, name`, t);
   const coupons = await all<any>(env, `SELECT * FROM sh_coupons WHERE tenant_id=? ORDER BY created_at DESC LIMIT 50`, t);
   const shopSet =
     (await first<any>(env, `SELECT * FROM sh_settings WHERE tenant_id=?`, t)) ||
-    { shipping_cents: 5000, free_over_cents: 100000, city: 'القاهرة' };
+    { shipping_cents: 5000, free_over_cents: 100000, city: 'القاهرة', telegram_chat: '' };
   const money = await first<any>(env, `SELECT SUM(CASE WHEN status IN ('confirmed','done') THEN price_cents ELSE 0 END) AS earned, SUM(CASE WHEN status='pending' THEN price_cents ELSE 0 END) AS pending FROM bk_bookings WHERE tenant_id=?`, t);
   const shop = await first<any>(
     env,
@@ -95,7 +100,7 @@ async function dashboard(env: Env, s: any, slug: string, note = '') {
 
   const oRows = orders.map((o: any) => {
     const next = ORDER_NEXT[o.status];
-    return `<tr><td>${esc(o.code)}</td>
+    return `<tr><td><a href="/owner/${esc(slug)}?slip=${esc(o.code)}">${esc(o.code)}</a></td>
     <td>${esc(o.customer)}<div class="muted">${esc(o.phone)}</div></td><td>${egp(o.total_cents)}</td>
     <td><span class="tag ${esc(o.status)}">${esc(ORDER_LABEL[o.status] || o.status)}</span>
     ${o.paid_at ? '<span class="tag done">مدفوع</span>' : '<span class="tag">عند الاستلام</span>'}</td>
@@ -117,6 +122,8 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
   <div class="card"><span class="muted">محصّل</span><b>${egp(money?.earned || 0)}</b></div>
   <div class="card"><span class="muted">منتظر</span><b>${egp(money?.pending || 0)}</b></div>
   <div class="card"><span class="muted">المتجر</span><b>${shop?.n || 0} طلب · ${egp(shop?.earned || 0)}</b></div>
+  <div class="card"><span class="muted">طلبات جديدة</span><b style="color:${newOrders ? '#FF6A00' : 'inherit'}">${newOrders}</b></div>
+  <div class="card"><span class="muted">مخزون قليل</span><b style="color:${lowStock.length ? '#c0392b' : 'inherit'}">${lowStock.length}</b></div>
 </div>
 <h2>الحجوزات</h2>
 <table><tr><th>الوقت</th><th>العميل</th><th>الخدمة</th><th>السعر</th><th>الحالة</th><th></th></tr>${bRows || '<tr><td colspan="6" class="muted">مفيش حجوزات.</td></tr>'}</table>
@@ -157,7 +164,11 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
   <label class="muted">الشحن <input name="shipping" value="${(shopSet.shipping_cents / 100).toFixed(2)}" inputmode="decimal" style="max-width:85px"></label>
   <label class="muted">مجاني فوق <input name="free_over" value="${(shopSet.free_over_cents / 100).toFixed(2)}" inputmode="decimal" style="max-width:95px"></label>
   <label class="muted">المدينة <input name="city" value="${esc(shopSet.city || '')}" style="max-width:120px"></label>
+  <label class="muted">إشعارات تليجرام (chat id) <input name="telegram_chat" value="${esc(shopSet.telegram_chat || '')}" placeholder="123456789" style="max-width:140px"></label>
   <button class="light">حفظ</button></form>
+<form method="post" class="row"><input type="hidden" name="action" value="telegram_test">
+  <span class="muted">الأوردرات تيجي على تليجرام لو الـ bot token متظبط في Cloudflare.</span>
+  <button class="ghost">جرّب الإشعار</button></form>
 
 <h2>الكوبونات</h2>
 <table><tr><th>الكود</th><th>الخصم</th><th>الحد الأدنى</th><th>استخدام</th><th>الحالة</th><th></th></tr>${
@@ -290,13 +301,20 @@ export const onRequest = async (context: any): Promise<Response> => {
       const shipping = cents(form.get('shipping'));
       const freeOver = cents(form.get('free_over'));
       const city = String(form.get('city') || '').trim().slice(0, 60) || 'القاهرة';
+      const chat = String(form.get('telegram_chat') || '').replace(/[^\d-]/g, '').slice(0, 32);
       const found = await first<any>(env, `SELECT tenant_id FROM sh_settings WHERE tenant_id=?`, t);
       if (found) {
-        await run(env, `UPDATE sh_settings SET shipping_cents=?, free_over_cents=?, city=?, updated_at=datetime('now') WHERE tenant_id=?`, shipping, freeOver, city, t);
+        await run(env, `UPDATE sh_settings SET shipping_cents=?, free_over_cents=?, city=?, telegram_chat=?, updated_at=datetime('now') WHERE tenant_id=?`, shipping, freeOver, city, chat, t);
       } else {
-        await run(env, `INSERT INTO sh_settings (tenant_id, shipping_cents, free_over_cents, city) VALUES (?,?,?,?)`, t, shipping, freeOver, city);
+        await run(env, `INSERT INTO sh_settings (tenant_id, shipping_cents, free_over_cents, city, telegram_chat) VALUES (?,?,?,?,?)`, t, shipping, freeOver, city, chat);
       }
       return back('اتحفظت إعدادات المتجر');
+    }
+    if (action === 'telegram_test') {
+      const set = await first<any>(env, `SELECT telegram_chat FROM sh_settings WHERE tenant_id=?`, t);
+      const shop = await first<any>(env, `SELECT name FROM bk_tenants WHERE id=?`, t);
+      const r = await telegram(env, String(set?.telegram_chat || ''), `تجربة من ${shop?.name || 'المتجر'}: الإشعارات شغالة ✅`);
+      return back(r.ok ? 'الإشعار وصل تليجرام' : `الإشعار ماوصلش: ${r.detail || 'سبب غير معروف'}`);
     }
     if (action === 'product_off') {
       await run(env, `UPDATE sh_products SET active=0 WHERE id=? AND tenant_id=?`, String(form.get('id') || ''), t);
@@ -369,5 +387,58 @@ export const onRequest = async (context: any): Promise<Response> => {
   }
 
   const session = await readSession(context.request, env, slug);
-  return html(session ? await dashboard(env, session, slug) : loginPage(tenant.name));
+  if (!session) return html(loginPage(tenant.name));
+  const q = new URL(context.request.url).searchParams;
+  const slip = q.get('slip');
+  if (slip) return html(await slipPage(env, session, slug, slip));
+  // back() answers with ?m=…, and until now nothing read it: every save and every
+  // order click finished silently, so the owner could not tell what happened.
+  return html(await dashboard(env, session, slug, String(q.get('m') || '').slice(0, 200)));
 };
+
+/** The paper the driver carries: one order, big enough to read at a door, and
+ *  a print button that the browser turns into a clean page. */
+async function slipPage(env: Env, session: any, slug: string, code: string): Promise<string> {
+  const t = session.tenant_id;
+  const order = await first<any>(env, `SELECT * FROM sh_orders WHERE tenant_id=? AND code=?`, t, String(code).toUpperCase());
+  const tenant = await first<any>(env, `SELECT * FROM bk_tenants WHERE id=?`, t);
+  if (!order) return `<p dir="rtl" style="font-family:Cairo,sans-serif">مفيش أوردر بالكود ده.</p>`;
+  const items = await all<any>(env, `SELECT * FROM sh_order_items WHERE order_id=?`, order.id);
+  const row = (l: any) => `<tr><td>${esc(l.name)}</td><td>${l.qty}</td><td>${egp(l.price_cents * l.qty)}</td></tr>`;
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>ورقة ${esc(order.code)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:Cairo,sans-serif;margin:0;padding:22px;color:#111;background:#fff;line-height:1.7}
+.wrap{max-width:620px;margin:0 auto}
+h1{font-size:22px;margin:0 0 2px}
+.code{font-size:30px;font-weight:800;letter-spacing:1px}
+.muted{color:#666;font-size:13px}
+table{width:100%;border-collapse:collapse;margin-top:14px}
+th,td{text-align:right;padding:7px 4px;border-bottom:1px solid #ddd;font-size:15px}
+.total{font-size:22px;font-weight:800;margin-top:12px}
+.cod{background:#111;color:#fff;padding:10px 14px;border-radius:8px;margin-top:14px;font-weight:700}
+button{margin-top:18px;padding:10px 20px;border:0;border-radius:8px;background:#FF6A00;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+@media print{button{display:none}body{padding:0}}
+</style></head><body><div class="wrap">
+<h1>${esc(tenant?.name || '')}</h1>
+<div class="muted">ورقة توصيل</div>
+<div class="code">${esc(order.code)}</div>
+<div class="muted">${esc(String(order.created_at).replace('T', ' '))}</div>
+<table>
+  <tr><th>الصنف</th><th>كمية</th><th>السعر</th></tr>
+  ${items.map(row).join('')}
+  <tr><td colspan="2">التوصيل</td><td>${egp(order.shipping_cents)}</td></tr>
+  ${order.discount_cents ? `<tr><td colspan="2">خصم ${esc(order.coupon)}</td><td>-${egp(order.discount_cents)}</td></tr>` : ''}
+</table>
+<div class="total">الإجمالي: ${egp(order.total_cents)}</div>
+<div class="cod">يتحصّل عند الاستلام: ${egp(order.total_cents)} ${order.paid_at ? '(مدفوع بالفعل)' : ''}</div>
+<table style="margin-top:16px">
+  <tr><td><b>${esc(order.customer)}</b><br><span class="muted">${esc(order.phone)}</span></td></tr>
+  <tr><td>${esc(order.address || '')}</td></tr>
+  ${order.note ? `<tr><td class="muted">ملاحظة: ${esc(order.note)}</td></tr>` : ''}
+</table>
+<button onclick="window.print()">اطبع</button>
+<p class="muted"><a href="/owner/${esc(slug)}">رجوع للوحة</a></p>
+</div></body></html>`;
+}

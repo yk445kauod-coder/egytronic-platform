@@ -1,5 +1,6 @@
 import { all, first, run } from '../_lib/db';
 import { id, type Env } from '../_lib/http';
+import { orderMessage, telegram } from '../_lib/notify';
 
 const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
@@ -98,7 +99,15 @@ export const onRequest = async (context: any): Promise<Response> => {
       await run(env, `UPDATE sh_products SET stock=MAX(0, stock-?) WHERE id=?`, line.qty, line.product.id);
     }
     if (q.coupon) await run(env, `UPDATE sh_coupons SET used=used+1 WHERE id=?`, q.coupon.id);
-    return Response.json({ ok: true, code, total: q.total, items: q.lines.length }, { status: 201 });
+
+    // The order is saved before this line runs, so a messenger that is down or
+    // not configured costs the owner a notification, never a sale.
+    const told = await telegram(
+      env,
+      String(q.settings?.telegram_chat || ''),
+      orderMessage({ code, customer, phone, address: `${address}${city ? ' — ' + city : ''}`, total_cents: q.total, note }, q.lines.map((l) => ({ name: l.name, qty: l.qty, unit: l.unit })), tenant.name),
+    );
+    return Response.json({ ok: true, code, total: q.total, items: q.lines.length, notified: told.ok }, { status: 201 });
   }
 
   const head = (title: string, desc: string, canonical: string, extra = '') => `<!doctype html><html lang="ar" dir="rtl"><head>
