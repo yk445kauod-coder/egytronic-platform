@@ -9,26 +9,111 @@ const esc = (v: unknown) =>
 const egp = (c: number) => `${Math.round((c || 0) / 100).toLocaleString('ar-EG')} ج.م`;
 
 const shell = (title: string, body: string) => `<!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171512">
 <title>${esc(title)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f6f4ef;color:#171512;font-family:Cairo,system-ui,sans-serif;line-height:1.7}
-.wrap{width:min(980px,94vw);margin:0 auto;padding:22px 0 64px}
-header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:12px;border-bottom:2px solid #171512}
-h1{font-size:clamp(19px,3.2vw,26px);margin:0}h2{font-size:16px;margin:24px 0 8px}
-.muted{color:#6d675e;font-size:13px;text-decoration:none}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:14px}
-.card{background:#fff;border:1px solid #e2ddd3;border-radius:12px;padding:12px}.card b{display:block;font-size:20px}
-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2ddd3;border-radius:12px;overflow:hidden}
-th,td{padding:9px 11px;text-align:right;font-size:13px;border-bottom:1px solid #eee8dd}th{background:#faf8f3;color:#6d675e}
-input,button{font:inherit}input{padding:8px 10px;border:1px solid #d8d2c7;border-radius:8px;background:#fff}
-button{padding:8px 13px;border-radius:8px;border:1px solid #171512;background:#171512;color:#fff;cursor:pointer}
-button.light{background:#fff;color:#171512}button.ghost{background:transparent;border-color:#d8d2c7;color:#6d675e}
-.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.f{display:inline-flex;gap:5px}.f input{width:82px}
-.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#efeae0;color:#6d675e}
-.tag.pending{background:#fff3e0;color:#a35a00}.tag.confirmed,.tag.paid{background:#e8f5ec;color:#1f6b38}.tag.cancelled{background:#fdecec;color:#a32626}
-.login{width:min(360px,92vw);margin:12vh auto;display:grid;gap:10px}.err{color:#a32626;font-size:13px}
+*{box-sizing:border-box}
+:root{
+  --ink:#171512; --paper:#f4f1ea; --card:#fff; --line:#e3ddd1; --muted:#6d675e;
+  --brand:#FF6A00; --ok:#1f6b38; --warn:#a35a00; --bad:#a32626;
+  --r:14px; --shadow:0 1px 2px rgba(23,21,18,.05),0 8px 24px -18px rgba(23,21,18,.35);
+}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Cairo,system-ui,sans-serif;
+  line-height:1.6;-webkit-text-size-adjust:100%;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.wrap{width:min(1080px,100%);margin:0 auto;padding:0 clamp(12px,3vw,22px)}
+a{color:inherit}
+h1{font-size:clamp(18px,2.6vw,24px);margin:0;letter-spacing:-.2px}
+h2{font-size:15px;margin:22px 0 10px}
+h3{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:600}
+.muted{color:var(--muted);font-size:13px;text-decoration:none}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:12px 0;background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .whoami{display:flex;align-items:baseline;gap:8px;min-width:0}
+.top .whoami h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .links{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.top .links a,.top .links button{font-size:12.5px;padding:8px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card);text-decoration:none}
+
+/* note */
+.note{margin:12px 0 0;padding:10px 12px;border-radius:var(--r);background:#eaf5ee;color:var(--ok);font-size:13px;border:1px solid #cfe6d8}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:14px}
+@media(max-width:720px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:11px 12px;box-shadow:var(--shadow)}
+.stat span{display:block;font-size:11.5px;color:var(--muted)}
+.stat b{display:block;font-size:clamp(17px,2.4vw,21px);letter-spacing:-.4px;font-variant-numeric:tabular-nums;margin-top:2px}
+.stat i{font-style:normal;font-size:11px;color:var(--muted)}
+.stat.accent b{color:var(--brand)}
+.stat.warn b{color:var(--bad)}
+
+/* tabs */
+.tabs{position:sticky;top:57px;z-index:19;display:flex;gap:6px;overflow-x:auto;padding:12px 0 10px;margin-top:6px;
+  background:var(--paper);scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--muted);
+  padding:9px 14px;border-radius:999px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tabs button i{font-style:normal;background:var(--brand);color:#fff;border-radius:999px;font-size:11px;padding:0 6px;line-height:17px}
+.tab{display:none;animation:fade .18s ease}
+.tab.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* generic cards */
+.item{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 13px;margin-bottom:9px;box-shadow:var(--shadow)}
+.item .line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.item .code{font-weight:800;font-size:14px;text-decoration:none;letter-spacing:.3px}
+.item .amt{margin-inline-start:auto;font-size:15px;font-variant-numeric:tabular-nums}
+.item .sub{font-size:12.5px;color:var(--muted);margin-top:3px}
+.item .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.empty{color:var(--muted);font-size:13.5px;background:var(--card);border:1px dashed var(--line);border-radius:var(--r);padding:22px;text-align:center}
+
+/* buttons & inputs */
+input,button{font:inherit}
+input{padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:#fdfcfa;min-width:0;color:var(--ink)}
+input:focus,button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+input[type=file]{padding:7px;font-size:12px;max-width:100%}
+button{padding:10px 14px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer;font-size:13px}
+button.light{background:var(--card);color:var(--ink);border-color:var(--line)}
+button.ghost{background:transparent;color:var(--muted);border-color:transparent;padding:8px 10px}
+button.brand{background:var(--brand);border-color:var(--brand)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.f{display:inline-flex;gap:6px;align-items:center}
+.f input{width:86px}
+.field{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.field input{width:100%}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end}
+.form-grid .wide{grid-column:1/-1}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:999px;background:#efeae0;color:var(--muted);white-space:nowrap}
+.tag.pending{background:#fff2e2;color:var(--warn)}
+.tag.confirmed,.tag.paid,.tag.done,.tag.delivered{background:#e8f5ec;color:var(--ok)}
+.tag.shipped{background:#e8eefc;color:#1c3f8f}
+.tag.cancelled,.tag.new{background:#fdecec;color:var(--bad)}
+.tag.new{background:#fff;border:1px solid #f3c9c9}
+
+/* products */
+.prod .phead{display:flex;align-items:center;gap:9px}
+.prod .phead img,.prod .phead .ph{width:44px;height:44px;border-radius:10px;object-fit:cover;background:#efeae0;flex:0 0 auto;
+  display:grid;place-items:center;color:#b9b1a2;font-size:11px}
+.prod .pname{flex:1;min-width:0;font-weight:700;font-size:15px;background:transparent;border-color:transparent;padding:6px 8px}
+.prod .pname:hover{border-color:var(--line)}
+.prod .pname:focus{background:#fff;border-color:var(--brand)}
+.prod .pfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:7px;margin-top:8px}
+.prod .pfields label{display:grid;gap:3px;font-size:11.5px;color:var(--muted)}
+.prod .pfields input{width:100%;padding:8px 9px}
+.prod .pdesc{width:100%;margin-top:7px;padding:8px 9px;font-size:12.5px}
+.prod .pfoot{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;padding-top:8px;border-top:1px dashed var(--line)}
+.vchip{display:inline-flex;align-items:center;gap:3px;background:#f3efe7;border-radius:999px;padding:2px 4px 2px 9px;font-size:11.5px}
+.vchip button{padding:0 6px;border:0;background:transparent;color:var(--muted);font-size:14px;line-height:1}
+
+/* push */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow)}
+.panel .hint{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+.login{width:min(360px,92vw);margin:12vh auto;display:grid;gap:10px}
+.err{color:var(--bad);font-size:13px}
 </style></head><body><div class="wrap">${body}</div></body></html>`;
 
 /** Every owner form carries the session's token. The handler refuses a POST
@@ -122,66 +207,184 @@ async function dashboard(env: Env, s: any, slug: string, note = '') {
   }).join('');
 
   return shell(s.name, withCsrf(`
-<header><h1>${esc(s.name)}</h1><div class="row">
-  <a class="muted" href="/book/${esc(slug)}" target="_blank">الحجز ↗</a>
-  <a class="muted" href="/shop/${esc(slug)}" target="_blank">المتجر ↗</a>
-  <form method="post"><input type="hidden" name="action" value="logout"><button class="ghost">خروج</button></form></div></header>
-${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
-<div class="cards">
-  <div class="card"><span class="muted">حجوزات النهاردة</span><b>${bookings.filter((b: any) => b.slot_at.slice(0, 10) === today).length}</b></div>
-  <div class="card"><span class="muted">محصّل</span><b>${egp(money?.earned || 0)}</b></div>
-  <div class="card"><span class="muted">منتظر</span><b>${egp(money?.pending || 0)}</b></div>
-  <div class="card"><span class="muted">المتجر</span><b>${shop?.n || 0} طلب · ${egp(shop?.earned || 0)}</b></div>
-  <div class="card"><span class="muted">طلبات جديدة</span><b style="color:${newOrders ? '#FF6A00' : 'inherit'}">${newOrders}</b></div>
-  <div class="card"><span class="muted">مخزون قليل</span><b style="color:${lowStock.length ? '#c0392b' : 'inherit'}">${lowStock.length}</b></div>
-</div>
-<h2>الحجوزات</h2>
-<table><tr><th>الوقت</th><th>العميل</th><th>الخدمة</th><th>السعر</th><th>الحالة</th><th></th></tr>${bRows || '<tr><td colspan="6" class="muted">مفيش حجوزات.</td></tr>'}</table>
-<h2>الخدمات والأسعار</h2>
-<table><tr><th>الخدمة</th><th>السعر</th><th>تعديل</th></tr>${sRows || '<tr><td colspan="3" class="muted">مفيش خدمات.</td></tr>'}</table>
-<form method="post" class="row" style="margin-top:9px"><input type="hidden" name="action" value="service_add">
-  <input name="name" placeholder="خدمة جديدة" style="max-width:230px"><input name="price" placeholder="السعر" inputmode="decimal" style="max-width:110px">
-  <button class="light">إضافة</button></form>
-<h2>منتجات المتجر</h2>
-<table><tr><th>المنتج</th><th>السعر</th><th>مخزون</th><th>تصنيف</th><th>الأنواع</th><th>صورة</th><th></th></tr>${products.map((x: any) => `<tr>
-  <td><form method="post" class="row"><input type="hidden" name="action" value="product_save"><input type="hidden" name="id" value="${esc(x.id)}">
-    <input name="name" value="${esc(x.name)}" style="max-width:150px" aria-label="اسم المنتج">
-    <button class="light">حفظ</button></form>
-    <input form="f_${esc(x.id)}" name="description" value="${esc(x.description || '')}" placeholder="الوصف" style="max-width:190px;margin-top:5px" aria-label="الوصف"></td>
-  <td><input form="f_${esc(x.id)}" name="price" value="${(x.price_cents / 100).toFixed(2)}" inputmode="decimal" style="max-width:80px" aria-label="السعر">
-    <input form="f_${esc(x.id)}" name="compare" value="${x.compare_cents ? (x.compare_cents / 100).toFixed(2) : ''}" placeholder="قبل الخصم" inputmode="decimal" style="max-width:80px;margin-top:5px" aria-label="السعر قبل الخصم"></td>
-  <td><input form="f_${esc(x.id)}" name="stock" value="${x.stock}" inputmode="numeric" style="max-width:64px" aria-label="المخزون"></td>
-  <td><input form="f_${esc(x.id)}" name="category" value="${esc(x.category || 'عام')}" style="max-width:95px" aria-label="التصنيف"></td>
-  <td>${variants.filter((v: any) => v.product_id === x.id).map((v: any) => `<span class="tag">${esc(v.name)}${Number(v.extra_cents) ? ` ${Number(v.extra_cents) > 0 ? '+' : '−'}${egp(Math.abs(Number(v.extra_cents)))}` : ''} <form method="post" style="display:inline"><input type="hidden" name="action" value="variant_del"><input type="hidden" name="id" value="${esc(v.id)}"><button class="ghost" style="padding:0 5px;border:0">×</button></form></span>`).join(' ') || '<span class="muted">—</span>'}
-    <form method="post" class="f" style="margin-top:5px"><input type="hidden" name="action" value="variant_add"><input type="hidden" name="product_id" value="${esc(x.id)}">
-      <input name="name" placeholder="مقاس/لون" style="max-width:105px"><input name="extra" placeholder="+ج.م" inputmode="decimal" style="max-width:70px">
-      <button class="light">+</button></form></td>
-  <td>${x.image_url ? `<img src="${esc(x.image_url)}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px">` : '—'}
-      <form method="post" enctype="multipart/form-data" style="display:inline-flex;gap:4px;align-items:center">
+<header class="top">
+  <div class="whoami"><h1>${esc(s.name)}</h1><span class="muted">لوحة النشاط</span></div>
+  <div class="links">
+    <a href="/book/${esc(slug)}" target="_blank" rel="noopener">الحجز ↗</a>
+    <a href="/shop/${esc(slug)}" target="_blank" rel="noopener">المتجر ↗</a>
+    <form method="post"><input type="hidden" name="action" value="logout"><button class="light">خروج</button></form>
+  </div>
+</header>
+
+${note ? `<p class="note">${esc(note)}</p>` : ''}
+
+<section class="stats">
+  <div class="stat ${newOrders ? 'accent' : ''}"><span>طلبات جديدة</span><b>${newOrders}</b></div>
+  <div class="stat"><span>مبيعات المتجر</span><b>${egp(shop?.earned || 0)}</b><i>${shop?.n || 0} طلب</i></div>
+  <div class="stat"><span>محصّل حجوزات</span><b>${egp(money?.earned || 0)}</b><i>${egp(money?.pending || 0)} منتظر</i></div>
+  <div class="stat"><span>حجوزات النهاردة</span><b>${bookings.filter((b: any) => b.slot_at.slice(0, 10) === today).length}</b></div>
+  <div class="stat ${lowStock.length ? 'warn' : ''}"><span>مخزون قليل</span><b>${lowStock.length}</b><i>${lowStock.length ? 'راجع المنتجات' : 'تمام'}</i></div>
+</section>
+
+<nav class="tabs" role="tablist">
+  <button type="button" data-tab="orders" class="on">الطلبات ${newOrders ? `<i>${newOrders}</i>` : ''}</button>
+  <button type="button" data-tab="products">المنتجات <i>${products.filter((x: any) => x.active).length}</i></button>
+  <button type="button" data-tab="bookings">الحجوزات</button>
+  <button type="button" data-tab="codes">الكوبونات</button>
+  <button type="button" data-tab="setup">الإعدادات</button>
+  <button type="button" data-tab="push">الإشعارات</button>
+</nav>
+
+<main>
+<section class="tab on" id="tab-orders">
+  ${orders.map((o: any) => {
+    const next = ORDER_NEXT[o.status];
+    return `<article class="item">
+      <div class="line">
+        <a class="code" href="/owner/${esc(slug)}?slip=${esc(o.code)}">${esc(o.code)}</a>
+        <span class="tag ${esc(o.status)}">${esc(ORDER_LABEL[o.status] || o.status)}</span>
+        <span class="tag ${o.paid_at ? 'paid' : ''}">${o.paid_at ? 'مدفوع' : 'عند الاستلام'}</span>
+        <b class="amt">${egp(o.total_cents)}</b>
+      </div>
+      <div class="sub">${esc(o.customer)} · ${esc(o.phone)}</div>
+      <div class="acts">${[
+        next ? orderForm(o, next.step, next.label, 'brand') : '',
+        !o.paid_at && o.status !== 'cancelled' ? orderForm(o, 'paid', 'تم الدفع', 'light') : '',
+        ['new', 'confirmed', 'shipped'].includes(o.status) ? orderForm(o, 'cancel', 'إلغاء', 'ghost') : '',
+      ].join('')}</div>
+    </article>`;
+  }).join('') || '<p class="empty">مفيش طلبات لسه — أول أوردر من المتجر هيظهر هنا على طول.</p>'}
+</section>
+
+<section class="tab" id="tab-products">
+  ${products.map((x: any) => `<article class="item prod">
+    <form method="post">
+      <input type="hidden" name="action" value="product_save"><input type="hidden" name="id" value="${esc(x.id)}">
+      <div class="phead">
+        ${x.image_url ? `<img src="${esc(x.image_url)}" alt="">` : '<div class="ph">بدون</div>'}
+        <input class="pname" name="name" value="${esc(x.name)}" aria-label="اسم المنتج">
+        <span class="tag ${x.active ? 'confirmed' : 'cancelled'}">${x.active ? 'معروض' : 'موقوف'}</span>
+      </div>
+      <div class="pfields">
+        <label>السعر <input name="price" value="${(x.price_cents / 100).toFixed(2)}" inputmode="decimal"></label>
+        <label>قبل الخصم <input name="compare" value="${x.compare_cents ? (x.compare_cents / 100).toFixed(2) : ''}" inputmode="decimal" placeholder="—"></label>
+        <label>المخزون <input name="stock" value="${x.stock}" inputmode="numeric"></label>
+        <label>التصنيف <input name="category" value="${esc(x.category || 'عام')}"></label>
+      </div>
+      <input class="pdesc" name="description" value="${esc(x.description || '')}" placeholder="وصف قصير يظهر في المتجر">
+      <div class="acts"><button class="brand">حفظ</button></div>
+    </form>
+    <div class="pfoot">
+      ${variants.filter((v: any) => v.product_id === x.id).map((v: any) => `<span class="vchip">${esc(v.name)}${Number(v.extra_cents) ? ` ${Number(v.extra_cents) > 0 ? '+' : '−'}${egp(Math.abs(Number(v.extra_cents)))}` : ''}
+        <form method="post" style="display:inline"><input type="hidden" name="action" value="variant_del"><input type="hidden" name="id" value="${esc(v.id)}"><button title="حذف">×</button></form></span>`).join('')}
+      <form method="post" class="f"><input type="hidden" name="action" value="variant_add"><input type="hidden" name="product_id" value="${esc(x.id)}">
+        <input name="name" placeholder="مقاس/لون" style="width:96px"><input name="extra" placeholder="+ج.م" inputmode="decimal" style="width:66px">
+        <button class="light">+ نوع</button></form>
+      <form method="post" enctype="multipart/form-data" class="f">
         <input type="hidden" name="action" value="product_image"><input type="hidden" name="id" value="${esc(x.id)}">
-        <input type="file" name="photo" accept="image/*" style="max-width:150px">
-        <button class="light">ارفع</button>
-      </form></td>
-  <td><form method="post" id="f_${esc(x.id)}"><input type="hidden" name="action" value="product_save"><input type="hidden" name="id" value="${esc(x.id)}"></form>
-      <button class="light" form="f_${esc(x.id)}">حفظ التفاصيل</button>
-      ${x.active ? `<form method="post" class="f"><input type="hidden" name="action" value="product_off"><input type="hidden" name="id" value="${esc(x.id)}"><button class="ghost">إيقاف</button></form>` : `<form method="post" class="f"><input type="hidden" name="action" value="product_on"><input type="hidden" name="id" value="${esc(x.id)}"><input type="hidden" name="name" value="عرض"><button class="light">تشغيل</button></form>`}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">مفيش منتجات.</td></tr>'}</table>
-<form method="post" class="row" style="margin-top:9px"><input type="hidden" name="action" value="product_add">
-  <input name="name" placeholder="منتج جديد" style="max-width:230px"><input name="price" placeholder="السعر" inputmode="decimal" style="max-width:110px">
-  <button class="light">إضافة</button></form>
+        <input type="file" name="photo" accept="image/*"><button class="light">ارفع صورة</button></form>
+      ${x.active
+        ? `<form method="post" class="f"><input type="hidden" name="action" value="product_off"><input type="hidden" name="id" value="${esc(x.id)}"><button class="ghost">إيقاف</button></form>`
+        : `<form method="post" class="f"><input type="hidden" name="action" value="product_on"><input type="hidden" name="id" value="${esc(x.id)}"><input type="hidden" name="name" value="عرض"><button class="light">تشغيل</button></form>`}
+    </div>
+  </article>`).join('') || '<p class="empty">مفيش منتجات — ضيف أول منتج من تحت.</p>'}
+  <form method="post" class="item form-grid">
+    <input type="hidden" name="action" value="product_add">
+    <label class="field wide">منتج جديد <input name="name" placeholder="مثال: كيك شوكولاتة" required></label>
+    <label class="field">السعر <input name="price" placeholder="0.00" inputmode="decimal"></label>
+    <button class="brand">إضافة منتج</button>
+  </form>
+</section>
 
-<h2>إعدادات المتجر</h2>
-<form method="post" class="row"><input type="hidden" name="action" value="shop_settings">
-  <label class="muted">الشحن <input name="shipping" value="${(shopSet.shipping_cents / 100).toFixed(2)}" inputmode="decimal" style="max-width:85px"></label>
-  <label class="muted">مجاني فوق <input name="free_over" value="${(shopSet.free_over_cents / 100).toFixed(2)}" inputmode="decimal" style="max-width:95px"></label>
-  <label class="muted">المدينة <input name="city" value="${esc(shopSet.city || '')}" style="max-width:120px"></label>
-  <button class="light">حفظ</button></form>
+<section class="tab" id="tab-bookings">
+  <h3>الحجوزات</h3>
+  ${bookings.map((b: any) => `<article class="item">
+    <div class="line">
+      <b>${esc(b.slot_at.replace('T', ' ').slice(0, 16))}</b>
+      <span class="tag ${esc(b.status)}">${esc(b.status === 'pending' ? 'منتظر' : b.status === 'done' ? 'تم' : b.status === 'cancelled' ? 'ملغي' : 'مؤكد')}</span>
+      <b class="amt">${egp(b.price_cents)}</b>
+    </div>
+    <div class="sub">${esc(b.name)} · ${esc(b.phone)} · ${esc(b.service || '—')}</div>
+    <div class="acts">${[
+      b.status === 'pending' ? `<form method="post" class="f"><input type="hidden" name="action" value="booking"><input type="hidden" name="id" value="${esc(b.id)}"><input type="hidden" name="status" value="confirmed"><button class="brand">تأكيد</button></form>` : '',
+      b.status === 'confirmed' ? `<form method="post" class="f"><input type="hidden" name="action" value="booking"><input type="hidden" name="id" value="${esc(b.id)}"><input type="hidden" name="status" value="done"><button class="light">تم</button></form>` : '',
+      !['cancelled', 'done'].includes(b.status) ? `<form method="post" class="f"><input type="hidden" name="action" value="booking"><input type="hidden" name="id" value="${esc(b.id)}"><input type="hidden" name="status" value="cancelled"><button class="ghost">إلغاء</button></form>` : '',
+    ].join('')}</div>
+  </article>`).join('') || '<p class="empty">مفيش حجوزات لسه.</p>'}
 
-<h2>إشعارات الموبايل</h2>
-<div class="row">
-  <button class="light" id="pushon" type="button">فعّل على الجهاز ده</button>
-  <button class="ghost" id="pushtest" type="button">ابعت إشعار تجريبي</button>
-  <span class="muted" id="pushmsg">${(env as any).VAPID_PUBLIC ? 'بيوصل حتى لو الصفحة مقفولة' : 'مفاتيح VAPID مش متظبطة'}</span>
-</div>
+  <h3>الخدمات والأسعار</h3>
+  ${services.map((x: any) => `<article class="item">
+    <div class="line"><b>${esc(x.name)}</b><b class="amt">${egp(x.price_cents)}</b></div>
+    <form method="post" class="f" style="margin-top:8px"><input type="hidden" name="action" value="price"><input type="hidden" name="service_id" value="${esc(x.id)}">
+      <input name="price" inputmode="decimal" placeholder="سعر جديد" style="width:110px"><button class="light">حفظ</button></form>
+  </article>`).join('') || '<p class="empty">مفيش خدمات.</p>'}
+  <form method="post" class="item form-grid">
+    <input type="hidden" name="action" value="service_add">
+    <label class="field wide">خدمة جديدة <input name="name" placeholder="مثال: قص شعر"></label>
+    <label class="field">السعر <input name="price" inputmode="decimal" placeholder="0.00"></label>
+    <button class="brand">إضافة</button>
+  </form>
+</section>
+
+<section class="tab" id="tab-codes">
+  ${coupons.map((c: any) => `<article class="item">
+    <div class="line">
+      <b class="code">${esc(c.code)}</b>
+      <span class="tag ${c.active ? 'confirmed' : 'cancelled'}">${c.active ? 'شغال' : 'موقوف'}</span>
+      <b class="amt">${c.kind === 'percent' ? `${Number(c.value)}%` : egp(Number(c.value))}</b>
+    </div>
+    <div class="sub">${Number(c.min_total_cents) ? `أقل مبلغ ${egp(Number(c.min_total_cents))} · ` : ''}استخدام ${Number(c.used || 0)}/${Number(c.max_uses || 0)}</div>
+    <div class="acts"><form method="post" class="f"><input type="hidden" name="action" value="coupon_toggle"><input type="hidden" name="id" value="${esc(c.id)}">
+      <button class="${c.active ? 'ghost' : 'light'}">${c.active ? 'إيقاف' : 'تشغيل'}</button></form></div>
+  </article>`).join('') || '<p class="empty">مفيش كوبونات — اعمل واحد يجيب لك أوردرات.</p>'}
+  <form method="post" class="item form-grid">
+    <input type="hidden" name="action" value="coupon_add">
+    <label class="field">الكود <input name="code" placeholder="SUMMER15" required></label>
+    <label class="field">النوع <select name="kind"><option value="percent">%</option><option value="fixed">جنيه</option></select></label>
+    <label class="field">القيمة <input name="value" inputmode="decimal" placeholder="15"></label>
+    <label class="field">أقل مبلغ <input name="min" inputmode="decimal" placeholder="0"></label>
+    <label class="field">عدد مرات <input name="max_uses" inputmode="numeric" placeholder="100"></label>
+    <button class="brand">إضافة كوبون</button>
+  </form>
+</section>
+
+<section class="tab" id="tab-setup">
+  <h3>إعدادات المتجر</h3>
+  <form method="post" class="item form-grid">
+    <input type="hidden" name="action" value="shop_settings">
+    <label class="field">الشحن (ج.م) <input name="shipping" value="${(shopSet.shipping_cents / 100).toFixed(2)}" inputmode="decimal"></label>
+    <label class="field">مجاني فوق (ج.م) <input name="free_over" value="${(shopSet.free_over_cents / 100).toFixed(2)}" inputmode="decimal"></label>
+    <label class="field">المدينة <input name="city" value="${esc(shopSet.city || '')}"></label>
+    <button class="brand">حفظ</button>
+  </form>
+</section>
+
+<section class="tab" id="tab-push">
+  <h3>إشعارات الموبايل</h3>
+  <div class="panel">
+    <div class="row">
+      <button type="button" class="brand" id="pushon">فعّل على الجهاز ده</button>
+      <button type="button" class="light" id="pushtest">ابعت إشعار تجريبي</button>
+    </div>
+    <p class="hint" id="pushmsg">${(env as any).VAPID_PUBLIC ? 'بيوصل حتى لو الصفحة مقفولة — على iPhone لازم تضيف الموقع للشاشة الرئيسية الأول.' : 'مفاتيح VAPID مش متظبطة على السيرفر'}</p>
+  </div>
+</section>
+</main>
+
+<script>
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabs [data-tab]'));
+  var show = function(id){
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(t){ t.classList.toggle('on', t.id === 'tab-' + id); });
+    tabs.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab') === id); });
+    try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    window.scrollTo(0, 0);
+  };
+  tabs.forEach(function(b){ b.addEventListener('click', function(){ show(b.getAttribute('data-tab')); }); });
+  var start = (location.hash || '').replace('#', '');
+  if (start && document.getElementById('tab-' + start)) show(start);
+})();
+</script>
 <script>
 (function(){
   var SLUG = ${JSON.stringify(slug)};
@@ -267,26 +470,7 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
   };
 })();
 </script>
-
-<h2>الكوبونات</h2>
-<table><tr><th>الكود</th><th>الخصم</th><th>الحد الأدنى</th><th>استخدام</th><th>الحالة</th><th></th></tr>${
-  coupons.map((c: any) => `<tr><td><b>${esc(c.code)}</b></td>
-    <td>${c.kind === 'percent' ? `${c.value}%` : egp(c.value)}</td>
-    <td>${egp(c.min_total_cents)}</td>
-    <td>${c.used}/${c.max_uses}</td>
-    <td><span class="tag ${c.active ? 'confirmed' : 'cancelled'}">${c.active ? 'شغال' : 'موقوف'}</span></td>
-    <td><form method="post"><input type="hidden" name="action" value="coupon_toggle"><input type="hidden" name="id" value="${esc(c.id)}">
-      <button class="ghost">${c.active ? 'إيقاف' : 'تشغيل'}</button></form></td></tr>`).join('') || '<tr><td colspan="6" class="muted">مفيش كوبونات.</td></tr>'}</table>
-<form method="post" class="row" style="margin-top:9px"><input type="hidden" name="action" value="coupon_add">
-  <input name="code" placeholder="الكود" style="max-width:140px;text-transform:uppercase">
-  <select name="kind" style="padding:8px;border:1px solid #d8d2c7;border-radius:8px"><option value="percent">%</option><option value="fixed">جنيه</option></select>
-  <input name="value" placeholder="القيمة" inputmode="decimal" style="max-width:90px">
-  <input name="min" placeholder="أقل مبلغ" inputmode="decimal" style="max-width:100px">
-  <input name="max_uses" placeholder="عدد مرات" inputmode="numeric" style="max-width:95px">
-  <button class="light">إضافة كوبون</button></form>
-
-<h2>طلبات المتجر</h2>
-<table><tr><th>الكود</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th></th></tr>${oRows || '<tr><td colspan="5" class="muted">مفيش طلبات.</td></tr>'}</table>`, s.csrf));
+`, s.csrf));
 }
 
 export const onRequest = async (context: any): Promise<Response> => {
