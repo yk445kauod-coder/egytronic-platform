@@ -212,14 +212,32 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
         return msg('المتصفح ده مش بيدعم الإشعارات — على iPhone ضيف الموقع للشاشة الرئيسية الأول وبعدين افتحه من الأيقونة');
       }
       if (!VAPID) return msg('مفاتيح VAPID مش متظبطة على السيرفر');
-      var reg = await navigator.serviceWorker.register('/sw.js');
+      // The permission prompt has to happen inside the click, before anything is
+      // awaited: Safari forgets the gesture across an await and then silently
+      // refuses to ask.
       var perm = await Notification.requestPermission();
-      if (perm !== 'granted') return msg('الإذن مرفوض — فعّله من إعدادات المتصفح');
-      var sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(VAPID) });
+      if (perm !== 'granted') return msg('الإذن مرفوض — فعّله من إعدادات المتصفح، وبعدها اعمل تحديث');
+      var reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      // On a device that has never run this page, register() answers while the
+      // worker is still installing, and subscribing there throws
+      // "no active Service Worker". Wait for activation, but never forever.
+      if (!reg.active) {
+        reg = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise(function(_, no){ setTimeout(function(){ no(new Error('السيرفيس وركر متأخر — اعمل تحديث وجرب تاني')); }, 8000); }),
+        ]);
+      }
+      var sub = (await reg.pushManager.getSubscription()) ||
+        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(VAPID) }));
       var r = await post('/api/push/subscribe', { slug: SLUG, subscription: sub.toJSON() });
       var d = await r.json().catch(function(){ return {}; });
       msg(r.ok ? 'اتفعّلت ✓ — دوس «ابعت إشعار تجريبي»' : 'مشكلة: ' + (d.error || r.status));
-    } catch (e) { msg('خطأ: ' + e.message); }
+    } catch (e) {
+      var said = String((e && e.message) || e);
+      msg(/active Service Worker|ServiceWorker/i.test(said)
+        ? 'السيرفيس وركر لسه بيشتغل — استنى ثانية ودوس تاني'
+        : 'مشكلة: ' + said);
+    }
   };
   document.getElementById('pushtest').onclick = async function(){
     try {
