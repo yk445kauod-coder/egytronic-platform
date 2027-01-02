@@ -32,6 +32,14 @@ const json = async (path, payload) => {
   });
   return { status: res.status, body: await res.json().catch(() => ({})) };
 };
+const post = async (path, payload, cookie, extra = {}) => {
+  const res = await fetch(BASE + path, {
+    method: 'POST',
+    headers: { ...UA, cookie, 'content-type': 'application/json', ...extra },
+    body: JSON.stringify(payload),
+  });
+  return { status: res.status, body: await res.json().catch(() => ({})) };
+};
 const form = async (path, fields, cookie) => {
   const res = await fetch(BASE + path, {
     method: 'POST',
@@ -71,6 +79,20 @@ const main = async () => {
   const token = (dash.body.match(/name="csrf" value="([0-9a-f]{32})"/) || [])[1];
   check('dashboard opens', dash.status === 200);
   check('every form carries a csrf token', Boolean(token));
+
+  // ---- notifications: the cookie must reach /api, and the page must prove
+  // itself with the token every form already carries ------------------------
+  const pushNoToken = await post('/api/push/test', { slug: SLUG }, cookie);
+  check('push test without the page token is refused', pushNoToken.status === 403, `status ${pushNoToken.status}`);
+  const pushTest = await post('/api/push/test', { slug: SLUG }, cookie, { 'x-csrf': token });
+  check(
+    'push test answers for a signed-in owner',
+    pushTest.status === 200 && pushTest.body.ok === true && typeof pushTest.body.sent === 'number',
+    `status ${pushTest.status} sent=${pushTest.body.sent}`,
+  );
+  check('the server has VAPID keys', pushTest.body.configured === true);
+  const badSub = await post('/api/push/subscribe', { slug: SLUG, subscription: { endpoint: 'http://x', keys: {} } }, cookie, { 'x-csrf': token });
+  check('a broken subscription is refused', badSub.status === 422, `status ${badSub.status}`);
 
   // ---- the product this run sells ----------------------------------------
   // The row that names the product carries the id in the hidden field just

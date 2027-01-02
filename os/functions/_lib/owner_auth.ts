@@ -101,7 +101,11 @@ export async function readSession(request: Request, env: Env, slug: string): Pro
 export function cookie(slug: string, value: string, maxAge = 60 * 60 * 12): string {
   // The attributes were glued to Max-Age ("43200Secure"), so the Secure flag was
   // part of the number and the cookie could travel over plain http.
-  return `own_${slug.replace(/[^a-z0-9-]/gi, '')}=${encodeURIComponent(value)}; Path=/owner/${slug}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}; Secure`;
+  // Path is the whole origin on purpose: the push endpoints live under /api,
+  // and a cookie scoped to /owner/<slug> never reached them, so every
+  // subscription and test failed with "مش مسجل دخول". The name carries the
+  // slug, so two shops can be signed in in the same browser.
+  return `own_${slug.replace(/[^a-z0-9-]/gi, '')}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}; Secure`;
 }
 
 export async function createOwner(

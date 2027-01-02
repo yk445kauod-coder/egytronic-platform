@@ -186,6 +186,9 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
 (function(){
   var SLUG = ${JSON.stringify(slug)};
   var VAPID = ${JSON.stringify(String((env as any).VAPID_PUBLIC || ''))};
+  // The same token every form carries: the push endpoints take the cookie for
+  // identity and this header for proof the request came from this page.
+  var CSRF = (document.querySelector('input[name="csrf"]') || {}).value || '';
   var msg = function(t){ document.getElementById('pushmsg').textContent = t; };
   var key = function(s){
     var p = (s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g,'+').replace(/_/g,'/');
@@ -193,25 +196,38 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
     for (var i = 0; i < b.length; i++) o[i] = b.charCodeAt(i);
     return o;
   };
+  var post = function(path, body){
+    return fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', 'x-csrf': CSRF },
+      body: JSON.stringify(body),
+    });
+  };
   document.getElementById('pushon').onclick = async function(){
     try {
-      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return msg('المتصفح ده مش بيدعم الإشعارات');
-      if (!VAPID) return msg('مفاتيح VAPID مش متظبطة');
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        return msg('المتصفح ده مش بيدعم الإشعارات — على iPhone ضيف الموقع للشاشة الرئيسية الأول وبعدين افتحه من الأيقونة');
+      }
+      if (!VAPID) return msg('مفاتيح VAPID مش متظبطة على السيرفر');
       var reg = await navigator.serviceWorker.register('/sw.js');
       var perm = await Notification.requestPermission();
       if (perm !== 'granted') return msg('الإذن مرفوض — فعّله من إعدادات المتصفح');
       var sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(VAPID) });
-      var r = await fetch('/api/push/subscribe', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ slug: SLUG, subscription: sub.toJSON() }) });
-      msg(r.ok ? 'الإشعارات اتفعّلت ✓' : 'مشكلة: ' + (await r.text()).slice(0, 90));
+      var r = await post('/api/push/subscribe', { slug: SLUG, subscription: sub.toJSON() });
+      var d = await r.json().catch(function(){ return {}; });
+      msg(r.ok ? 'اتفعّلت ✓ — دوس «ابعت إشعار تجريبي»' : 'مشكلة: ' + (d.error || r.status));
     } catch (e) { msg('خطأ: ' + e.message); }
   };
   document.getElementById('pushtest').onclick = async function(){
     try {
-      var r = await fetch('/api/push/test', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ slug: SLUG }) });
-      var d = await r.json();
-      if (!d.ok) return msg('فشل الطلب');
-      if (d.sent) return msg('اتبعث لـ ' + d.sent + ' جهاز');
-      msg(d.configured ? 'مفيش جهاز مشترك من المتصفح ده' : 'مفاتيح VAPID مش متظبطة');
+      var r = await post('/api/push/test', { slug: SLUG });
+      var d = await r.json().catch(function(){ return {}; });
+      if (!r.ok) return msg(d.error || ('مشكلة: ' + r.status));
+      if (d.sent) return msg('اتبعث لـ ' + d.sent + ' جهاز — استنى ثانيتين');
+      msg(d.configured
+        ? 'مفيش جهاز مشترك — دوس «فعّل على الجهاز ده» الأول'
+        : 'مفاتيح VAPID مش متظبطة على السيرفر');
     } catch (e) { msg('خطأ: ' + e.message); }
   };
 })();

@@ -1,9 +1,19 @@
 import { fail, json, type Env } from '../http';
 import { first, run } from '../db';
-import { readSession } from '../owner_auth';
+import { csrfOk, readSession } from '../owner_auth';
 import { pushTenant } from '../push';
 
 type Ctx = { request: Request; env: Env; params: Record<string, string>; url: URL };
+
+// The cookie proves who is asking; the header proves the page that asked is
+// ours. Without it a stranger's page could subscribe its own device to the
+// shop and quietly receive every order notification.
+async function ownerOf(request: Request, env: Env, slug: string) {
+  const session = await readSession(request, env, slug);
+  if (!session) return { error: fail('مش مسجل دخول', 401) };
+  if (!csrfOk(session, request.headers.get('x-csrf') || '')) return { error: fail('توكن الصفحة ناقص', 403) };
+  return { session };
+}
 
 // The browser talks to these, so the tenant always comes from the signed owner
 // cookie and never from the body: a shop can only subscribe its own phones.
@@ -11,8 +21,8 @@ export async function subscribe({ request, env }: Ctx) {
   const b = (await request.json().catch(() => ({}))) as any;
   const slug = String(b.slug || '');
   const sub = b.subscription || {};
-  const session = await readSession(request, env, slug);
-  if (!session) return fail('مش مسجل دخول', 401);
+  const { session, error } = await ownerOf(request, env, slug);
+  if (!session) return error!;
 
   const endpoint = String(sub.endpoint || '');
   const p256dh = String(sub.keys?.p256dh || '');
@@ -33,16 +43,16 @@ export async function subscribe({ request, env }: Ctx) {
 
 export async function unsubscribe({ request, env }: Ctx) {
   const b = (await request.json().catch(() => ({}))) as any;
-  const session = await readSession(request, env, String(b.slug || ''));
-  if (!session) return fail('مش مسجل دخول', 401);
+  const { session, error } = await ownerOf(request, env, String(b.slug || ''));
+  if (!session) return error!;
   await run(env, `UPDATE push_subs SET active=0 WHERE tenant_id=? AND endpoint=?`, session.tenant_id, String(b.endpoint || ''));
   return json({ ok: true });
 }
 
 export async function test({ request, env }: Ctx) {
   const b = (await request.json().catch(() => ({}))) as any;
-  const session = await readSession(request, env, String(b.slug || ''));
-  if (!session) return fail('مش مسجل دخول', 401);
+  const { session, error } = await ownerOf(request, env, String(b.slug || ''));
+  if (!session) return error!;
   const result = await pushTenant(env, session.tenant_id, {
     title: 'إشعار تجريبي',
     body: 'الإشعارات شغالة على الجهاز ده ✅',
