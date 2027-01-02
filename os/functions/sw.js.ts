@@ -5,6 +5,21 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
+  // Tell the dashboard this message actually landed. has_data is false when the
+  // browser could not decrypt the payload, which looks identical from the server
+  // side — both are a 201 from the push service.
+  event.waitUntil((async () => {
+    try {
+      const sub = await self.registration.pushManager.getSubscription();
+      if (sub) {
+        await fetch('/api/push/ack', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ endpoint: sub.endpoint, has_data: Boolean(event.data) }),
+        });
+      }
+    } catch {}
+  })());
   const title = data.title || 'إشعار';
   event.waitUntil(self.registration.showNotification(title, {
     body: data.body || '',

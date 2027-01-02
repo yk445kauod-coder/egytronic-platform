@@ -268,8 +268,7 @@ export async function config({ env }: Ctx) {
 
   const doc = {
     project: { name: 'Egytronic', owner: 'Youssef Khamis Ibrahim', brand: 'orange-on-black', locale: 'ar-EG' },
-    default_agent: 'my-kortix',
-    builtin_agents: { my_kortix: true },
+    default_agent: 'chief-of-staff',
     skills: Object.fromEntries(skills.map((s: any) => [s.slug, `skills/${s.slug}`])),
     connectors: connectors.map((c: any) => ({ slug: c.slug, name: c.name, provider: c.provider_type, transport: c.transport, url: c.url, policies: [{ match: '*', action: c.risk === 'destructive' ? 'require_approval' : 'always_run' }] })),
     triggers: triggers.map((t: any) => ({ slug: t.slug, name: t.name, type: t.type, cron: t.cron || undefined, event: t.event_key || undefined, enabled: Boolean(t.enabled) })),

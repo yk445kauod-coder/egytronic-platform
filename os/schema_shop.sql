@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS clients (
   notes TEXT
 , next_action_at TEXT, source TEXT);
 
+-- acked_at: written by the service worker when a push event fires on the device.
 CREATE TABLE IF NOT EXISTS push_subs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),

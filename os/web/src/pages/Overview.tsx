@@ -44,7 +44,7 @@ export default function Overview({ ctx }: { ctx: any }) {
         lead={t("overviewLead")}
         actions={
           <>
-            <Link className="btn" to="/chat">My Kortix</Link>
+            <Link className="btn" to="/chat">{t("chat")}</Link>
             <Link className="btn primary" to="/tasks">{locale === "ar" ? "مهمة جديدة" : "New task"}</Link>
           </>
         }

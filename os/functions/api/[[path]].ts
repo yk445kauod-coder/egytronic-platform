@@ -43,6 +43,7 @@ const routes: [string, string, Handler][] = [
   ['POST', 'push/subscribe', push.subscribe],
   ['POST', 'push/unsubscribe', push.unsubscribe],
   ['POST', 'push/test', push.test],
+  ['POST', 'push/ack', push.ack],
   ['POST', 'push/order', push.order],
 
   ['GET', 'agents', agents.listAgents],
@@ -201,7 +202,8 @@ export const onRequest = async (context: any): Promise<Response> => {
     const isOpen = pattern === 'health' || pattern.startsWith('preview/');
     // The shop owner has a cookie, not the OS key: these three authenticate the
     // owner inside the handler, so the key gate must let them through.
-    const isOwnerRoute = pattern.startsWith('push/');
+    // `push/ack` comes from the service worker, which has no cookie to show.
+    const isOwnerRoute = pattern.startsWith('push/') || pattern === 'push/ack';
     const RUN_TOKEN_ROUTES = new Set(['llm', 'callback', 'run/tool', 'run/event', 'run/finish', 'run/review']);
     let runSession: { id: string } | null = null;
 

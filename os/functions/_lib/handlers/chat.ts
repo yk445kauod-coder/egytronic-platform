@@ -53,11 +53,10 @@ type RouteInfo = { provider?: string; model?: string; parsed?: boolean; attempts
 
 async function routeWithLlm(env: any, message: string, history: LlmMessage[], agents: any[], skills: any[]): Promise<{ route: Route | null; info: RouteInfo }> {
   const roster = agents
-    .filter((a) => a.slug !== 'my-kortix')
     .map((a) => `${a.slug}(${a.department})`)
     .join(', ');
   const skillList = skills.map((s) => s.slug).join(', ');
-  const system = `أنت "My Kortix" — الموجّه (router) في Egytronic OS، شركة رقمية مصرية يديرها المالك Youssef Khamis Ibrahim وفريق من وكلاء AI.
+  const system = `أنت الموجّه (router) في Egytronic OS، شركة رقمية مصرية يديرها المالك Youssef Khamis Ibrahim وفريق من وكلاء AI.
 مهمتك: فهم طلب المالك بالعربية أو الإنجليزية، ثم إمّا الإجابة، أو تحويله إلى مهام موزّعة على الوكلاء المناسبين.
 الوكلاء المتاحون (slug(القسم)): ${roster}
 المهارات: ${skillList}
@@ -189,7 +188,7 @@ export async function chat({ request, env }: Ctx) {
       str(route.approval.summary || '', 2000),
       str(route.approval.risk || 'low', 20),
       'pending',
-      'my-kortix',
+      'chat',
       now(),
     );
   }

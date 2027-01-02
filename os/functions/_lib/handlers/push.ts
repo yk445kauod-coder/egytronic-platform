@@ -94,3 +94,21 @@ export async function order({ request, env }: Ctx) {
   );
   return json({ ok: true });
 }
+
+/** Called by the service worker the moment a push event fires. A 201 from the
+ *  push service proves nothing; this row is the only proof the message reached
+ *  the phone, and `has_data` separates "arrived but unreadable" from "arrived". */
+export async function ack({ request, env }: Ctx) {
+  const b = await request.json().catch(() => ({}) as any) as any;
+  const endpoint = String(b.endpoint || '');
+  if (!endpoint.startsWith('https://')) return fail('endpoint required', 422);
+  const row = await first<any>(env, `SELECT id FROM push_subs WHERE endpoint=?`, endpoint);
+  if (!row) return json({ ok: false, known: false }, 200);
+  await run(
+    env,
+    `UPDATE push_subs SET acked_at=datetime('now'), last_note=? WHERE id=?`,
+    b.has_data ? 'وصل للجهاز ✓' : 'وصل بدون محتوى — الرسالة مش متقراية',
+    row.id,
+  );
+  return json({ ok: true, known: true });
+}

@@ -154,7 +154,7 @@ async function dashboard(env: Env, s: any, slug: string, note = '') {
     { shipping_cents: 5000, free_over_cents: 100000, city: 'القاهرة' };
   const pushState = await first<any>(
     env,
-    `SELECT COUNT(*) AS n, MAX(last_ok) AS last_ok, MAX(last_note) AS last_note, MAX(failures) AS failures
+    `SELECT COUNT(*) AS n, MAX(last_ok) AS last_ok, MAX(last_note) AS last_note, MAX(acked_at) AS acked_at, MAX(failures) AS failures
      FROM push_subs WHERE tenant_id=? AND kind='owner' AND active=1`,
     t,
   );
@@ -379,7 +379,7 @@ ${note ? `<p class="note">${esc(note)}</p>` : ''}
     </div>
     <p class="hint">
       ${pushState && pushState.n
-        ? `الأجهزة المفعّلة: <b>${pushState.n}</b> · آخر إرسال: <b>${esc(String(pushState.last_ok || '—'))}</b> · رد خدمة جوجل: <b>${esc(String(pushState.last_note || '—'))}</b>`
+        ? `الأجهزة المفعّلة: <b>${pushState.n}</b> · آخر إرسال: <b>${esc(String(pushState.last_ok || '—'))}</b> · وصل للجهاز: <b>${esc(String(pushState.acked_at || 'لسه'))}</b> · رد جوجل: <b>${esc(String(pushState.last_note || '—'))}</b>`
         : 'مفيش جهاز مفعّل على الحساب ده لسه.'}
     </p>
   </div>
