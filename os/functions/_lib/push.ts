@@ -173,7 +173,9 @@ export async function pushTenant(env: Env, tenantId: string, payload: Record<str
     const r = await sendPush(env, s, payload);
     if (r.ok) {
       sent++;
-      await run(env, `UPDATE push_subs SET last_ok=datetime('now'), failures=0, last_note='' WHERE id=?`, s.id);
+      // The service answers 201 for a message it will drop without a word, so the
+      // status is kept: it is the only trace between "accepted" and "shown".
+      await run(env, `UPDATE push_subs SET last_ok=datetime('now'), failures=0, last_note=? WHERE id=?`, `ok ${r.status}`, s.id);
     } else {
       await run(env, `UPDATE push_subs SET failures=failures+1, last_note=? ${r.gone ? ', active=0' : ''} WHERE id=?`, String(r.detail || `HTTP ${r.status}`).slice(0, 160), s.id);
     }

@@ -152,6 +152,12 @@ async function dashboard(env: Env, s: any, slug: string, note = '') {
   const shopSet =
     (await first<any>(env, `SELECT * FROM sh_settings WHERE tenant_id=?`, t)) ||
     { shipping_cents: 5000, free_over_cents: 100000, city: 'القاهرة' };
+  const pushState = await first<any>(
+    env,
+    `SELECT COUNT(*) AS n, MAX(last_ok) AS last_ok, MAX(last_note) AS last_note, MAX(failures) AS failures
+     FROM push_subs WHERE tenant_id=? AND kind='owner' AND active=1`,
+    t,
+  );
   const money = await first<any>(env, `SELECT SUM(CASE WHEN status IN ('confirmed','done') THEN price_cents ELSE 0 END) AS earned, SUM(CASE WHEN status='pending' THEN price_cents ELSE 0 END) AS pending FROM bk_bookings WHERE tenant_id=?`, t);
   const shop = await first<any>(
     env,
@@ -367,6 +373,15 @@ ${note ? `<p class="note">${esc(note)}</p>` : ''}
       <button type="button" class="light" id="pushtest">ابعت إشعار تجريبي</button>
     </div>
     <p class="hint" id="pushmsg">${(env as any).VAPID_PUBLIC ? 'بيوصل حتى لو الصفحة مقفولة — على iPhone لازم تضيف الموقع للشاشة الرئيسية الأول.' : 'مفاتيح VAPID مش متظبطة على السيرفر'}</p>
+    <div class="row" style="margin-top:12px">
+      <button type="button" class="light" id="pushlocal">جرّب إشعار من غير إنترنت</button>
+      <span class="muted" id="pushlocalmsg">بيقول لو الموبايل نفسه بيسمح بالإشعارات</span>
+    </div>
+    <p class="hint">
+      ${pushState && pushState.n
+        ? `الأجهزة المفعّلة: <b>${pushState.n}</b> · آخر إرسال: <b>${esc(String(pushState.last_ok || '—'))}</b> · رد خدمة جوجل: <b>${esc(String(pushState.last_note || '—'))}</b>`
+        : 'مفيش جهاز مفعّل على الحساب ده لسه.'}
+    </p>
   </div>
 </section>
 </main>
@@ -453,6 +468,20 @@ ${note ? `<p class="note">${esc(note)}</p>` : ''}
       msg(/active Service Worker|ServiceWorker/i.test(said)
         ? 'السيرفيس وركر لسه بيشتغل — استنى ثانية ودوس تاني'
         : 'مشكلة: ' + said);
+    }
+  };
+  // No network, no server: if this one does not appear either, the phone or the
+  // browser is blocking notifications and no amount of pushing will change it.
+  document.getElementById('pushlocal').onclick = async function(){
+    try {
+      var reg = await navigator.serviceWorker.ready;
+      await reg.showNotification('تجربة من الموقع', {
+        body: 'لو شفت الإشعار ده، الموبايل بيسمح بالإشعارات.',
+        dir: 'rtl', lang: 'ar', icon: '/favicon.ico',
+      });
+      document.getElementById('pushlocalmsg').textContent = 'اتعرض — يعني المشكلة في التوصيل مش في الموبايل';
+    } catch (e) {
+      document.getElementById('pushlocalmsg').textContent = 'الموبايل رافض يعرض إشعارات: ' + ((e && e.message) || e);
     }
   };
   document.getElementById('pushtest').onclick = async function(){
