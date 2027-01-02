@@ -377,6 +377,10 @@ ${note ? `<p class="note">${esc(note)}</p>` : ''}
       <button type="button" class="light" id="pushlocal">جرّب إشعار من غير إنترنت</button>
       <span class="muted" id="pushlocalmsg">بيقول لو الموبايل نفسه بيسمح بالإشعارات</span>
     </div>
+    <div class="row" style="margin-top:12px">
+      <button type="button" class="light" id="pushrepair">صلّح الإشعارات من الأول</button>
+      <span class="muted" id="pushrepairmsg">بيمسح التسجيل القديم ويجيب واحد جديد</span>
+    </div>
     <p class="hint">
       ${pushState && pushState.n
         ? `الأجهزة المفعّلة: <b>${pushState.n}</b> · آخر إرسال: <b>${esc(String(pushState.last_ok || '—'))}</b> · وصل للجهاز: <b>${esc(String(pushState.acked_at || 'لسه'))}</b> · رد جوجل: <b>${esc(String(pushState.last_note || '—'))}</b>`
@@ -484,6 +488,37 @@ ${note ? `<p class="note">${esc(note)}</p>` : ''}
       document.getElementById('pushlocalmsg').textContent = 'الموبايل رافض يعرض إشعارات: ' + ((e && e.message) || e);
     }
   };
+  // A subscription made against an older worker, or against a VAPID key that has
+  // since been rotated, keeps answering 201 from the push service and dies on the
+  // phone: nothing in the response says so. Rebuilding it from zero is the only
+  // way to rule that out, so it is one button.
+  document.getElementById('pushrepair').onclick = async function(){
+    var say = function(t){ document.getElementById('pushrepairmsg').textContent = t; };
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return say('المتصفح ده مش بيدعم الإشعارات');
+      if (!VAPID) return say('مفاتيح VAPID مش متظبطة على السيرفر');
+      var perm = await Notification.requestPermission();
+      if (perm !== 'granted') return say('الإذن مرفوض — فعّله من إعدادات المتصفح');
+      for (const old of await navigator.serviceWorker.getRegistrations()) {
+        try { const s0 = await old.pushManager.getSubscription(); if (s0) await s0.unsubscribe(); } catch (e) {}
+        try { await old.unregister(); } catch (e) {}
+      }
+      say('مسحت التسجيل القديم…');
+      await navigator.serviceWorker.register('/sw.js?v=' + Date.now(), { scope: '/', updateViaCache: 'none' });
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(VAPID) });
+      var r = await post('/api/push/subscribe', { slug: SLUG, subscription: sub.toJSON() });
+      if (r.status === 403) return heal();
+      if (!r.ok) return say('التسجيل فشل: ' + r.status);
+      say('اتسجل من جديد — بيبعت تجربة…');
+      var t = await post('/api/push/test', { slug: SLUG });
+      var d = await t.json().catch(function(){ return {}; });
+      say(t.ok
+        ? 'اتبعت لـ ' + (d.sent || 0) + ' جهاز — استنى ٥ ثواني، ولو مفيش حاجة قولّي'
+        : 'التجربة رجّعت ' + t.status + ' — اعمل تحديث ودوس تاني');
+      if (t.ok) setTimeout(function(){ location.reload(); }, 6000);
+    } catch (e) { say('فشل: ' + ((e && e.message) || e)); }
+  };
   document.getElementById('pushtest').onclick = async function(){
     try {
       var r = await post('/api/push/test', { slug: SLUG });
@@ -491,7 +526,11 @@ ${note ? `<p class="note">${esc(note)}</p>` : ''}
       if (r.status === 403) return heal();
       if (!r.ok) return msg(d.error || ('مشكلة: ' + r.status));
       sessionStorage.removeItem('csrfHeal');
-      if (d.sent) return msg('اتبعث لـ ' + d.sent + ' جهاز — استنى ثانيتين');
+      if (d.sent) {
+        msg('اتبعث لـ ' + d.sent + ' جهاز — استنى ٥ ثواني، الصفحة هتتحدث لوحدها');
+        setTimeout(function(){ location.reload(); }, 6000);
+        return;
+      }
       msg(d.configured
         ? 'مفيش جهاز مشترك — دوس «فعّل على الجهاز ده» الأول'
         : 'مفاتيح VAPID مش متظبطة على السيرفر');
