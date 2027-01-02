@@ -1,6 +1,5 @@
 import { all, first, run } from './db';
 import type { Env } from './http';
-import { telegram } from './notify';
 import { pushTenant } from './push';
 
 const egp = (c: number) => `${(c / 100).toLocaleString('ar-EG')} ج.م`;
@@ -35,20 +34,13 @@ export async function maybeDigest(env: Env, at: Date, force = false) {
     ].filter(Boolean);
     const text = lines.join('\n');
 
-    const set = await first<any>(env, `SELECT telegram_chat FROM sh_settings WHERE tenant_id=?`, t.id);
-    const told = await telegram(env, String(set?.telegram_chat || ''), text);
     const pushed = await pushTenant(env, t.id, {
       title: `ملخص النهاردة — ${t.name}`,
       body: `${Number(today?.n) || 0} أوردر · ${Number(waiting?.n) || 0} مستني تأكيد${low.length ? ` · ${low.length} مخزون قليل` : ''}`,
       url: `/owner/${t.slug}`,
       tag: `digest-${day}`,
     });
-    sent.push({ tenant: t.slug, telegram: told.ok, push: pushed.sent, text });
-  }
-
-  const pending = await first<any>(env, `SELECT COUNT(*) AS n FROM os_approvals WHERE status='pending'`);
-  if (Number(pending?.n)) {
-    await telegram(env, '', `🟠 مستني موافقتك: ${pending.n}\nhttps://egytronic-os.pages.dev/work`);
+    sent.push({ tenant: t.slug, push: pushed.sent, text });
   }
 
   if (!force) await run(env, `INSERT OR REPLACE INTO os_settings (key, value, updated_at) VALUES ('shop_digest', ?, datetime('now'))`, day);

@@ -1,7 +1,6 @@
 import { authorised } from '../_lib/auth';
 import { all, first, run } from '../_lib/db';
 import { id, type Env } from '../_lib/http';
-import { orderMessage, telegram } from '../_lib/notify';
 import { pushTenant } from '../_lib/push';
 
 const esc = (v: unknown) =>
@@ -201,15 +200,8 @@ export const onRequest = async (context: any): Promise<Response> => {
     }
     if (q.coupon) await run(env, `UPDATE sh_coupons SET used=used+1 WHERE id=?`, q.coupon.id);
 
-    // The order is saved before this line runs, so a messenger that is down or
-    // not configured costs the owner a notification, never a sale.
-    const told = await telegram(
-      env,
-      String(q.settings?.telegram_chat || ''),
-      orderMessage({ code, customer, phone, address: `${address}${city ? ' — ' + city : ''}`, total_cents: q.total, note }, q.lines.map((l) => ({ name: l.name, qty: l.qty, unit: l.unit })), tenant.name),
-      // the shop's own bot, so a shop works before Cloudflare is touched
-      String((q.settings as any)?.telegram_token || ''),
-    );
+    // The order is saved before this line runs, so a push service that is down
+    // costs the owner a notification, never a sale.
     const pushed = await pushTenant(env, tenant.id, {
       title: `أوردر جديد ${code}`,
       body: `${customer} · ${egp(q.total)}`,
@@ -218,7 +210,7 @@ export const onRequest = async (context: any): Promise<Response> => {
     });
 
     return Response.json(
-      { ok: true, code, total: q.total, items: q.lines.length, notified: told.ok, pushed: pushed.sent },
+      { ok: true, code, total: q.total, items: q.lines.length, pushed: pushed.sent },
       { status: 201 },
     );
   }
