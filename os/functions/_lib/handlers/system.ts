@@ -3,6 +3,7 @@ import { json, fail, now, id, safeJson, str, token, HttpError } from '../http';
 import { all, first, run, audit } from '../db';
 import { dispatchAgent } from '../github';
 import { probe } from '../llm';
+import { maybeDigest } from '../digest';
 
 type Ctx = { request: Request; env: Env; params: Record<string, string>; url: URL; runSession?: { id: string } | null };
 
@@ -199,7 +200,9 @@ export async function tick({ env }: Ctx) {
     drained.push({ task: task.id, ...started });
   }
 
-  return json({ ok: true, at: at.toISOString(), fired, drained });
+  const digest = await maybeDigest(env, at).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+
+  return json({ ok: true, at: at.toISOString(), fired, drained, digest });
 }
 
 export async function dispatch({ request, env }: Ctx) {
@@ -310,4 +313,10 @@ export async function loop({ env }: Ctx) {
     dispatch_ready: Boolean(env.GITHUB_REPO && env.GITHUB_TOKEN),
     last_session: last || null,
   });
+}
+
+/** The morning message on demand: same builder the tick uses, no clock. */
+export async function digestRun({ env }: Ctx) {
+  const result = await maybeDigest(env, new Date(), true);
+  return json({ ok: true, ...(result || { sent: [] }) });
 }

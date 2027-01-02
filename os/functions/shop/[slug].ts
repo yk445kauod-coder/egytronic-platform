@@ -1,6 +1,7 @@
 import { all, first, run } from '../_lib/db';
 import { id, type Env } from '../_lib/http';
 import { orderMessage, telegram } from '../_lib/notify';
+import { pushTenant } from '../_lib/push';
 
 const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
@@ -107,7 +108,17 @@ export const onRequest = async (context: any): Promise<Response> => {
       String(q.settings?.telegram_chat || ''),
       orderMessage({ code, customer, phone, address: `${address}${city ? ' — ' + city : ''}`, total_cents: q.total, note }, q.lines.map((l) => ({ name: l.name, qty: l.qty, unit: l.unit })), tenant.name),
     );
-    return Response.json({ ok: true, code, total: q.total, items: q.lines.length, notified: told.ok }, { status: 201 });
+    const pushed = await pushTenant(env, tenant.id, {
+      title: `أوردر جديد ${code}`,
+      body: `${customer} · ${egp(q.total)}`,
+      url: `/owner/${slug}`,
+      tag: `order-${code}`,
+    });
+
+    return Response.json(
+      { ok: true, code, total: q.total, items: q.lines.length, notified: told.ok, pushed: pushed.sent },
+      { status: 201 },
+    );
   }
 
   const head = (title: string, desc: string, canonical: string, extra = '') => `<!doctype html><html lang="ar" dir="rtl"><head>

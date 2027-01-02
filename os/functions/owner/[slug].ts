@@ -170,6 +170,47 @@ ${note ? `<p class="tag confirmed">${esc(note)}</p>` : ''}
   <span class="muted">الأوردرات تيجي على تليجرام لو الـ bot token متظبط في Cloudflare.</span>
   <button class="ghost">جرّب الإشعار</button></form>
 
+<h2>إشعارات الموبايل</h2>
+<div class="row">
+  <button class="light" id="pushon" type="button">فعّل على الجهاز ده</button>
+  <button class="ghost" id="pushtest" type="button">ابعت إشعار تجريبي</button>
+  <span class="muted" id="pushmsg">${(env as any).VAPID_PUBLIC ? 'بيوصل حتى لو الصفحة مقفولة' : 'مفاتيح VAPID مش متظبطة'}</span>
+</div>
+<script>
+(function(){
+  var SLUG = ${JSON.stringify(slug)};
+  var VAPID = ${JSON.stringify(String((env as any).VAPID_PUBLIC || ''))};
+  var msg = function(t){ document.getElementById('pushmsg').textContent = t; };
+  var key = function(s){
+    var p = (s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g,'+').replace(/_/g,'/');
+    var b = atob(p), o = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) o[i] = b.charCodeAt(i);
+    return o;
+  };
+  document.getElementById('pushon').onclick = async function(){
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return msg('المتصفح ده مش بيدعم الإشعارات');
+      if (!VAPID) return msg('مفاتيح VAPID مش متظبطة');
+      var reg = await navigator.serviceWorker.register('/sw.js');
+      var perm = await Notification.requestPermission();
+      if (perm !== 'granted') return msg('الإذن مرفوض — فعّله من إعدادات المتصفح');
+      var sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(VAPID) });
+      var r = await fetch('/api/push/subscribe', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ slug: SLUG, subscription: sub.toJSON() }) });
+      msg(r.ok ? 'الإشعارات اتفعّلت ✓' : 'مشكلة: ' + (await r.text()).slice(0, 90));
+    } catch (e) { msg('خطأ: ' + e.message); }
+  };
+  document.getElementById('pushtest').onclick = async function(){
+    try {
+      var r = await fetch('/api/push/test', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ slug: SLUG }) });
+      var d = await r.json();
+      if (!d.ok) return msg('فشل الطلب');
+      if (d.sent) return msg('اتبعث لـ ' + d.sent + ' جهاز');
+      msg(d.configured ? 'مفيش جهاز مشترك من المتصفح ده' : 'مفاتيح VAPID مش متظبطة');
+    } catch (e) { msg('خطأ: ' + e.message); }
+  };
+})();
+</script>
+
 <h2>الكوبونات</h2>
 <table><tr><th>الكود</th><th>الخصم</th><th>الحد الأدنى</th><th>استخدام</th><th>الحالة</th><th></th></tr>${
   coupons.map((c: any) => `<tr><td><b>${esc(c.code)}</b></td>

@@ -21,6 +21,7 @@ import * as vault from '../_lib/handlers/vault';
 import * as crm from '../_lib/handlers/crm';
 import * as docs from '../_lib/handlers/docs';
 import * as channels from '../_lib/handlers/channels';
+import * as push from '../_lib/handlers/push';
 
 type Ctx = { request: Request; env: Env; params: Record<string, string>; url: URL };
 type Handler = (ctx: Ctx) => Promise<Response>;
@@ -36,6 +37,10 @@ const routes: [string, string, Handler][] = [
   ['GET', 'audit', system.auditList],
   ['POST', 'dispatch', system.dispatch],
   ['POST', 'cron/tick', system.tick],
+  ['POST', 'digest/run', system.digestRun],
+  ['POST', 'push/subscribe', push.subscribe],
+  ['POST', 'push/unsubscribe', push.unsubscribe],
+  ['POST', 'push/test', push.test],
 
   ['GET', 'agents', agents.listAgents],
   ['POST', 'agents', agents.createAgent],
@@ -190,10 +195,13 @@ export const onRequest = async (context: any): Promise<Response> => {
     // Previews are generated code served to an iframe: public, but sandboxed by
     // the CSP header so it runs in an opaque origin.
     const isOpen = pattern === 'health' || pattern.startsWith('preview/');
+    // The shop owner has a cookie, not the OS key: these three authenticate the
+    // owner inside the handler, so the key gate must let them through.
+    const isOwnerRoute = pattern.startsWith('push/');
     const RUN_TOKEN_ROUTES = new Set(['llm', 'callback', 'run/tool', 'run/event', 'run/finish', 'run/review']);
     let runSession: { id: string } | null = null;
 
-    if (!isOpen && !(isCron ? cronAuthorised(request, env) || authorised(request, env) : authorised(request, env))) {
+    if (!isOpen && !isOwnerRoute && !(isCron ? cronAuthorised(request, env) || authorised(request, env) : authorised(request, env))) {
       // /llm and /callback also accept the per-session run token that the
       // dispatch payload carries, so Actions needs no repository secrets.
       const runToken = (request.headers.get('x-run-token') || '').trim();

@@ -1,0 +1,52 @@
+import { fail, json, type Env } from '../http';
+import { run } from '../db';
+import { readSession } from '../owner_auth';
+import { pushTenant } from '../push';
+
+type Ctx = { request: Request; env: Env; params: Record<string, string>; url: URL };
+
+// The browser talks to these, so the tenant always comes from the signed owner
+// cookie and never from the body: a shop can only subscribe its own phones.
+export async function subscribe({ request, env }: Ctx) {
+  const b = (await request.json().catch(() => ({}))) as any;
+  const slug = String(b.slug || '');
+  const sub = b.subscription || {};
+  const session = await readSession(request, env, slug);
+  if (!session) return fail('مش مسجل دخول', 401);
+
+  const endpoint = String(sub.endpoint || '');
+  const p256dh = String(sub.keys?.p256dh || '');
+  const auth = String(sub.keys?.auth || '');
+  if (!/^https:\/\//.test(endpoint) || !p256dh || !auth) return fail('الاشتراك ناقص', 422);
+
+  await run(
+    env,
+    `INSERT INTO push_subs (endpoint, p256dh, auth, tenant_id, kind) VALUES (?,?,?,?,'owner')
+     ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth, tenant_id=excluded.tenant_id, active=1, failures=0`,
+    endpoint,
+    p256dh,
+    auth,
+    session.tenant_id,
+  );
+  return json({ ok: true });
+}
+
+export async function unsubscribe({ request, env }: Ctx) {
+  const b = (await request.json().catch(() => ({}))) as any;
+  const session = await readSession(request, env, String(b.slug || ''));
+  if (!session) return fail('مش مسجل دخول', 401);
+  await run(env, `UPDATE push_subs SET active=0 WHERE tenant_id=? AND endpoint=?`, session.tenant_id, String(b.endpoint || ''));
+  return json({ ok: true });
+}
+
+export async function test({ request, env }: Ctx) {
+  const b = (await request.json().catch(() => ({}))) as any;
+  const session = await readSession(request, env, String(b.slug || ''));
+  if (!session) return fail('مش مسجل دخول', 401);
+  const result = await pushTenant(env, session.tenant_id, {
+    title: 'إشعار تجريبي',
+    body: 'الإشعارات شغالة على الجهاز ده ✅',
+    url: `/owner/${session.slug}`,
+  });
+  return json({ ok: true, ...result, configured: Boolean((env as any).VAPID_PUBLIC && (env as any).VAPID_PRIVATE) });
+}
