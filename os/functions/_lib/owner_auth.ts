@@ -63,7 +63,9 @@ export async function readSession(request: Request, env: Env, slug: string): Pro
 }
 
 export function cookie(slug: string, value: string, maxAge = 60 * 60 * 12): string {
-  return `own_${slug.replace(/[^a-z0-9-]/gi, '')}=${encodeURIComponent(value)}; Path=/owner/${slug}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${'Secure'}`;
+  // The attributes were glued to Max-Age ("43200Secure"), so the Secure flag was
+  // part of the number and the cookie could travel over plain http.
+  return `own_${slug.replace(/[^a-z0-9-]/gi, '')}=${encodeURIComponent(value)}; Path=/owner/${slug}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}; Secure`;
 }
 
 export async function createOwner(

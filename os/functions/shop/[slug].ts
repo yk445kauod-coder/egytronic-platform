@@ -58,6 +58,47 @@ export const onRequest = async (context: any): Promise<Response> => {
 
   if (context.request.method === 'POST') {
     const b = (await context.request.json().catch(() => ({}))) as any;
+    // A customer keeps their own order codes on their device; asking by code means
+    // nobody can walk the phone book and read someone else's purchases.
+    if (String(b.action || '') === 'mine') {
+      const codes = (Array.isArray(b.codes) ? b.codes : [])
+        .map((c: any) => String(c).toUpperCase().slice(0, 12))
+        .filter((c: string) => /^OR-[A-Z0-9]{4,8}$/.test(c))
+        .slice(0, 20);
+      if (!codes.length) return Response.json({ ok: true, orders: [] });
+      const rows = await all<any>(
+        env,
+        `SELECT * FROM sh_orders WHERE tenant_id=? AND code IN (${codes.map(() => '?').join(',')}) ORDER BY created_at DESC`,
+        tenant.id,
+        ...codes,
+      );
+      const orders: unknown[] = [];
+      for (const o of rows) {
+        const lines = await all<any>(
+          env,
+          `SELECT i.*, p.stock, p.active, p.price_cents AS now_price
+             FROM sh_order_items i LEFT JOIN sh_products p ON p.id=i.product_id
+            WHERE i.order_id=?`,
+          o.id,
+        );
+        orders.push({
+          code: o.code,
+          status: o.status,
+          total: o.total_cents,
+          at: o.created_at,
+          items: lines.map((l) => ({
+            id: l.product_id,
+            name: l.name,
+            qty: l.qty,
+            price: l.now_price ?? l.price_cents,
+            stock: l.stock ?? 0,
+            active: l.active ?? 0,
+          })),
+        });
+      }
+      return Response.json({ ok: true, orders });
+    }
+
     if (String(b.action || '') === 'quote') {
       const q = await priceCart(env, tenant.id, b.items, b.coupon);
       return Response.json({
@@ -180,6 +221,7 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
         <input name="q" value="${esc(url.searchParams.get('q') || '')}" placeholder="ابحث عن منتج">
         <button class="btn light" type="submit">بحث</button>
       </form>
+      <a class="btn light" href="/shop/${esc(slug)}#mine" id="mine">طلباتي</a>
     </div>
     <nav class="cats">
       <a class="${url.searchParams.get('cat') ? '' : 'on'}" href="/shop/${esc(slug)}">الكل</a>
@@ -321,7 +363,8 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
       `<script type="application/ld+json">${jsonld}</script>`,
     ) +
       nav +
-      `<div class="wrap"><div style="display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start" class="layout">
+      `<div class="wrap"><section id="minepanel" hidden style="margin:14px 0;padding:14px 16px;border:1px solid #e7e2d8;border-radius:12px;background:#fff"></section>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start" class="layout">
         <div>
           ${q ? `<p class="crumbs">نتايج البحث عن «${esc(q)}» — ${shown.length}</p>` : ''}
           <div class="grid">${cards || '<p class="desc">مفيش منتجات مطابقة.</p>'}</div>
@@ -390,8 +433,51 @@ footer{border-top:1px solid #e7e2d8;padding:22px 0 60px;color:#6b665d;font-size:
         const d=await r.json();
         if(!r.ok){document.getElementById('msg').textContent=d.error||'حصلت مشكلة';btn.disabled=false;btn.textContent='تأكيد الطلب — دفع عند الاستلام';return}
         localStorage.removeItem(KEY);cart={};
+        remember(d.code);
         location.href='/shop/'+SLUG+'?order='+d.code;
       };
+
+      const OK='orders_'+SLUG;
+      const codes=()=>{try{return JSON.parse(localStorage.getItem(OK)||'[]')}catch{return[]}};
+      const remember=c=>{const a=codes().filter(x=>x!==c);a.unshift(c);localStorage.setItem(OK,JSON.stringify(a.slice(0,20)))};
+      const STATUS={new:'اتسجل',confirmed:'اتأكد',shipped:'اتشحن',delivered:'اتسلّم',cancelled:'اتلغى'};
+      const panel=document.getElementById('minepanel');
+      const mineBtn=document.getElementById('mine');
+      const openMine=async()=>{
+        const list=codes();
+        panel.hidden=false;
+        panel.scrollIntoView({behavior:'smooth',block:'start'});
+        if(!list.length){panel.innerHTML='<b>طلباتي</b><p class="desc">لسه مفيش طلبات على الجهاز ده. أول طلب هيتسجل هنا تلقائيًا.</p>';return}
+        const r=await fetch(location.pathname,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'mine',codes:list})});
+        const d=await r.json();
+        if(!d.ok||!d.orders.length){panel.innerHTML='<b>طلباتي</b><p class="desc">مفيش طلبات مطابقة.</p>';return}
+        panel.innerHTML='<b>طلباتي</b>'+d.orders.map(o=>{
+          const again=o.items.filter(i=>i.active&&i.stock>0);
+          return '<div class="cartline" style="align-items:flex-start;flex-direction:column;gap:4px">'
+            +'<span><b>'+o.code+'</b> · '+(STATUS[o.status]||o.status)+' · '+money(o.total)+'</span>'
+            +'<span class="desc" style="font-size:12px">'+o.items.map(i=>i.name+' ×'+i.qty).join('، ')+'</span>'
+            +(again.length?'<button class="btn light" type="button" data-again="'+o.code+'">اطلب تاني</button>':'')
+            +'</div>';
+        }).join('');
+        panel.querySelectorAll('[data-again]').forEach(b=>b.onclick=()=>{
+          const o=d.orders.find(x=>x.code===b.dataset.again);
+          let added=0;
+          o.items.forEach(i=>{
+            if(!i.active||i.stock<=0)return;
+            const key=i.id+'|';
+            const qty=Math.min(i.qty,i.stock,(cart[key]?cart[key].qty:0)+i.qty)-((cart[key]?cart[key].qty:0));
+            if(qty<=0)return;
+            cart[key]={id:i.id,variant:'',name:i.name,price:i.price,qty:(cart[key]?cart[key].qty:0)+qty};
+            added++;
+          });
+          save();quote();
+          toast(added?'اتضاف للسلة من '+o.code:'الأصناف مش متاحة دلوقتي');
+        });
+      };
+      if(panel&&mineBtn){
+        mineBtn.onclick=e=>{e.preventDefault();openMine()};
+        if(location.hash==='#mine')openMine();
+      }
       quote();
       </script>${footer()}`,
     { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=30' } },
