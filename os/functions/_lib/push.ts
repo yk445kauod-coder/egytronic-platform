@@ -52,17 +52,31 @@ async function expand(prk: Uint8Array, info: Uint8Array, len: number): Promise<U
   return out;
 }
 
-async function encryptBody(uaPublic: Uint8Array, authSecret: Uint8Array, plaintext: Uint8Array) {
-  const as = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])) as CryptoKeyPair;
-  const asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', as.publicKey));
+type Fixed = { salt?: Uint8Array; asPrivate?: CryptoKey; asPublic?: Uint8Array };
+
+/** Exported so `scripts/push-vector.mjs` can hold it against RFC 8291 A. */
+export async function encryptBody(uaPublic: Uint8Array, authSecret: Uint8Array, plaintext: Uint8Array, fixed: Fixed = {}) {
+  let asPrivate: CryptoKey;
+  let asPublic: Uint8Array;
+  if (fixed.asPrivate && fixed.asPublic) {
+    asPrivate = fixed.asPrivate;
+    asPublic = fixed.asPublic;
+  } else {
+    const pair = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])) as CryptoKeyPair;
+    asPrivate = pair.privateKey;
+    asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+  }
   const uaKey = await crypto.subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
-  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, as.privateKey, 256));
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, asPrivate, 256));
 
   const ikm = await expand(await hmac(authSecret, shared), concat('WebPush: info', new Uint8Array([0]), uaPublic, asPublic), 32);
-  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const salt = fixed.salt || crypto.getRandomValues(new Uint8Array(16));
   const prk = await hmac(salt, ikm);
-  const cek = await expand(prk, enc.encode('Content-Encoding: aes128gcm\u0001'), 16);
-  const nonce = await expand(prk, enc.encode('Content-Encoding: nonce\u0001'), 12);
+  // RFC 8188: the info string ends in 0x00; the 0x01 is HKDF-Expand's own
+  // counter byte. Passing 0x01 here derives a key no phone can reproduce, which
+  // is a push that is accepted by FCM and dropped by the device.
+  const cek = await expand(prk, enc.encode('Content-Encoding: aes128gcm\u0000'), 16);
+  const nonce = await expand(prk, enc.encode('Content-Encoding: nonce\u0000'), 12);
 
   const aes = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
   const cipher = new Uint8Array(
@@ -73,7 +87,8 @@ async function encryptBody(uaPublic: Uint8Array, authSecret: Uint8Array, plainte
   return concat(salt, rs, new Uint8Array([asPublic.length]), asPublic, cipher);
 }
 
-async function vapidHeader(env: Env, endpoint: string): Promise<string> {
+/** Exported for `scripts/push-vector.mjs`: the JWT and its key must verify. */
+export async function vapidHeader(env: Env, endpoint: string): Promise<string> {
   const pub = b64u.dec(String((env as any).VAPID_PUBLIC || ''));
   const priv = b64u.dec(String((env as any).VAPID_PRIVATE || ''));
   const header = b64u.enc(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
@@ -135,7 +150,7 @@ export async function pushRef(env: Env, tenantId: string, ref: string, payload: 
   );
   let sent = 0;
   for (const s of subs) {
-    const ok = await sendPush(env, s, JSON.stringify(payload));
+    const ok = await sendPush(env, s, payload);
     await run(
       env,
       `UPDATE push_subs SET last_ok=?, failures=?, active=?, last_delivery=datetime('now'), last_note=? WHERE id=?`,

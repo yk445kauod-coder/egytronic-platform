@@ -60,6 +60,13 @@ jobs:
         working-directory: os
         run: bash scripts/check-functions.sh
 
+      # A push that a phone cannot decrypt is accepted by the push service and
+      # dropped by the device, so the envelope is held against the RFC vector
+      # before it ships.
+      - name: Verify the push envelope against RFC 8291
+        working-directory: os
+        run: node scripts/push-vector.mjs
+
       - name: Deploy to Pages
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         working-directory: os
